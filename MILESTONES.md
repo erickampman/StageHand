@@ -18,6 +18,8 @@
 - [x] CLAP bundle loader, plugin scan, editor windows (NSView in plain NSWindow)
 - [x] Rack window on macOS: DGL on both platforms, Cmd shortcuts, DPF file dialogs
 - [x] App bundle: `StageHand.app`, `Info.plist`, `.rack` as a package type
+- [ ] Click on macOS: say plainly when a click can't be joined to the main output. A main output that is already an aggregate (a Multi-Output Device from Audio MIDI Setup), or that already contains the click's device, can't be joined. Today the only message is "the joined device for the click didn't come up" (uw-core `CoreAudioBackend::makeAggregate`). Seen 2026-12-14: mains on a Multi-Output Device (BlackHole 2ch + MacBook Pro Speakers), click on MacBook Pro Speakers
+- [ ] Click on macOS: stop the retry loop after a failed connect. Every device-list change retries, and making and destroying the private aggregate is itself a change, so it loops: repeated console lines, the main thread held up to 0.5 s each time, the IOProc restarted. Retry only when the list of devices really differs (`RackController::routeClick`)
 - [ ] Signing, notarization, Developer ID entitlement for plugin loading
 - [x] Icon (`resources/StageHand.icon`, compiled by actool)
 - [x] Open-documents event (rack/setlist double-clicked in Finder). Setlist checked by hand on 2026-11-09
