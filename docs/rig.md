@@ -26,7 +26,9 @@ on:
 - **Returns go to outputs 1-2** by default.
 - **Sends are taken after the row's fader** (so after its gain and mute): a
   muted row stops feeding the buses, while what's already in them rings out.
-  Sends before the fader can be an option later.
+  Sends before the fader can be an option later. (Revised 2026-12-14: a bus
+  can take its sends before the fader, still after mute; see "Pre-fader
+  buses" below.)
 - **A master level** on the final mix (dry rows plus both returns), and no
   separate dry level: each row's own fader is its dry level, and each bus has
   its return level, as on a mixing desk or in MainStage's concert-level
@@ -46,7 +48,9 @@ on:
   key input). It fits later as a bus whose output feeds a key input instead
   of being heard.
 - **Not planned:** insert effects on rows. Many instruments have effects of
-  their own.
+  their own. (Reversed 2026-12-14: see "Audio effects on a row" below. Many
+  instruments have weak effects or none, and with two buses an effect meant
+  for one row takes half the shared ones.)
 
 ## Domains, with the rig
 
@@ -224,6 +228,153 @@ the output itself: loading one gives the rig its output if the rig has none
 (the rig then has changes to save), and the rack drops it when it's next
 saved. Loading another rig moves the click to its output. Tests:
 `testClickRouting` (controller), the rig file tests.
+
+## Pre-fader buses (proposed 2026-12-14)
+
+A bus can take its sends **before** the rows' faders. Asked for so a bus's
+level doesn't follow fader moves: a reverb that stays as a pad's dry level is
+pulled down (a swell into the wash), or a level ridden with a pedal that
+shouldn't change how much reverb there is.
+
+### Decisions (2026-12-14)
+
+- **Per bus, not per send.** "Bus B is pre-fader": every row's send to B is
+  taken before that row's fader. Simpler to show and to reason about on stage
+  than a switch per row per bus. Default: post-fader, as now.
+- **Pre-fader still follows mute.** A muted row stops feeding every bus,
+  pre or post, and what's already in the buses rings out, as now. Otherwise a
+  muted row would keep feeding the reverb. (As on most desks: before the
+  fader, after the mute.)
+- **What "the fader" is:** the row's gain and a control link on it
+  (`linkGainDb`). The send level and a link on the send (`linkSendDb`) apply
+  either way.
+- **Where the tap is,** with the row's audio effects (next section):
+
+  ```
+  plugin ─ audio effects ─ mute ─┬─ pre-fader tap ─▶ pre-fader buses (× send level)
+                                 └─ gain ─┬─▶ its output pair (dry)
+                                          └─ post-fader tap ─▶ post-fader buses (× send level)
+  ```
+
+- **It's the rig's**, like the bus: the same in every song. A switch
+  mid-song ramps (the send ramps already avoid a click; a change of tap is
+  treated as the send jumping, so it ramps from the old level to the new).
+
+### Engine
+
+- Mute is today folded into the slot's `targetGain` (0 when muted). The
+  pre-fader tap needs mute alone, so `SlotRuntime` gains a ramped mute gain
+  (1 or 0, ramped as gain is), and `targetGain` becomes the fader alone; the
+  dry path uses fader × mute, so nothing heard changes. Suspension still waits
+  for both to settle at 0 (`muteApplied` and the mute ramp at 0).
+- `BusConfig` gains `preFader`. In the send loop, a pre-fader bus multiplies
+  the send by the mute ramp instead of the combined gain.
+- A row draining at a song switch (`config.draining`) keeps feeding both
+  kinds of bus at its own levels while it rings out, as now.
+
+### File and UI
+
+- rig.json: a bus gains `"preFader": true` (absent: false). Additive; the
+  version stays 1.
+- The bus strip gets a **Pre / Post** toggle beside its M: "Post" dim (the
+  default), "Pre" lit. Each row's send box for a pre-fader bus shows a small
+  "pre" mark, so it's clear from the row why the fader doesn't move the
+  send.
+- `Session::setBusPreFader`, the controller's intent, `RigModel`'s bus gains
+  `preFader`. Ctrl-S saves the rig.
+
+### Tests
+
+The engine (`testBuses`): a pre-fader bus is fed at the send level with the
+fader at -inf; a muted row feeds neither kind; toggling ramps without a step;
+a post-fader bus is unchanged. The rig file round-trips `preFader`.
+
+## Audio effects on a row (proposed 2026-12-14)
+
+A row can run CLAP audio effects after its instrument (an amp sim or EQ on
+an electric piano, a compressor on a bass, a phaser on one sound only). The
+output-side twin of the row's MIDI effects (docs/midi-effects.md), which sit
+in front of the instrument.
+
+### Decisions (2026-12-14)
+
+- **The rack's, not the rig's.** An insert belongs to the row's sound, so it
+  is saved and switched with the song, as the row's plugin is. Its tail ends
+  at a song switch as the row's own does (a draining row runs its effects
+  until it's quiet). Effects that should ring through a switch stay on the
+  buses.
+- **In series, after the plugin, before mute and the fader** (diagram above),
+  so both kinds of send hear them, and so does the row's meter.
+- **No fixed number,** as MIDI effects: one dropdown, the first's name and
+  "+N".
+- **Effects get no MIDI** at first, as bus effects. Their parameters are
+  control-link targets as a row plugin's are (docs/controls.md), named by
+  the effect's id within the row.
+- **Bypass** passes the audio around an effect; it stays in the graph and
+  still takes parameter changes (as a bypassed MIDI effect does).
+- **A missing effect** (not installed, or its row's plugin isn't) is kept,
+  saved back unchanged, and passed by; the load and Check setlist report it.
+- **No latency compensation,** as on the buses.
+
+### Engine
+
+- `SlotConfig::audioEffects` (in order) and `audioEffectBypassed`. After the
+  plugin's `process()`, each effect runs with the previous stage's output as
+  its main input (`ProcessContext::audioIn`), into the slot's channel
+  buffers, in the same chunk. A bypassed or missing one is skipped.
+- **Channels:** a mono plugin into a stereo effect feeds both of its
+  inputs; the row's channel count after the chain is the last effect's
+  main output (one or two). Buffers for each stage are built ahead with the
+  graph (`SlotState`), like the bus stages (`BusState`).
+- **Lifetime is the plugin's:** an effect that leaves the graph is stopped
+  by the audio thread (`EngineGraph::contains` includes them); a muted row
+  that suspends stops its effects too.
+- **Quiet detection reads after the chain** (`ownPeak()`), so a muted or
+  draining row isn't suspended while its delay or reverb still rings.
+- **DSP%:** the effects' time counts in the row's (`processNs`).
+- **Events:** parameter changes only (control links and the generic
+  editor), in a small per-effect queue like a bus stage's
+  (`BusState::Stage::events`), and effects' own parameter changes reported
+  through `ParamFeedback`.
+
+### Rack file (additive; version stays 2)
+
+A slot gains `audioEffects`, written as `midiEffects` is: `id`, `name`,
+`plugin`, `state`, `bypassed`. Ids are unique across the slot's MIDI and
+audio effects together, since both write `state/<slot>.<effect>.bin`.
+
+### Session and controller
+
+As MIDI effects: `Session::Slot::audioEffects`, created and activated with
+the row (`prepareStep()`), saved by `capture()`, idled; `addAudioEffect`
+(refused for a plugin without an audio input and output, or a placeholder
+row), `removeAudioEffect`, `moveAudioEffect`, `setAudioEffectBypassed`, all
+structural. Editors as `"<slot>/<effect>"`, titled as MIDI effects' are.
+`RowModel::audioEffects`. The `stagehand` rack listing prints them.
+
+### Window
+
+- **An FX dropdown** on the row's output side, between the plugin's Editor
+  and M: the first effect's name, "+N", or "FX" dimmed when there are none;
+  red if one isn't loaded, dim if all are bypassed. Its menu: each effect
+  with *Editor*, *Bypass*, *Move up*, *Move down*, *Remove*, then *Add an
+  audio effect...*, the scan's audio effects. The exact placement is settled
+  with a screenshot when it's built: the row is already full, and the DSP
+  readout may move under both buttons.
+- **"+ Add plugin"** keeps audio effects greyed, now under "Effects: add one
+  to a row's FX or a bus".
+- The help page's rows section gains FX; its rig section gains Pre / Post.
+
+### Milestones (proposed)
+
+1. **Pre-fader buses:** the mute ramp split from the gain, `preFader`, the
+   toggle, the rig file. Small and independent; first.
+2. **Row effects, engine:** the chain, channels, bypass, quiet detection
+   after it, lifetime. Tests with `FakeEffect`: two in series, mono into
+   stereo, bypass, a muted row ringing out through a delay before suspending,
+   both send taps hearing the effects.
+3. **Row effects, file, Session, controller and window,** control links to
+   their parameters, help.
 
 ## Open questions
 

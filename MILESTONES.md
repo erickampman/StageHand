@@ -37,6 +37,8 @@
 - [x] MIDI effects in the rack file and the row's input side: MIDI FX menu, editors, bypass (docs/midi-effects.md, section 3)
 - [ ] MIDI out: program changes at song switch, MIDI clock, click as MIDI notes
 - [ ] Looper: controllers (sustain pedal) and pitch bend in loops
+- [ ] Pre-fader buses: a Pre / Post switch per bus, sends still after mute (docs/rig.md, "Pre-fader buses")
+- [ ] Audio effects on a row, after its plugin: an FX dropdown, saved in the rack (docs/rig.md, "Audio effects on a row")
 
 ## M4: Editor and later
 - [x] House look and feel in the rack view: brand, house slider, dropdowns, sections (docs/look.md)
