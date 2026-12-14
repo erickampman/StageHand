@@ -258,8 +258,9 @@ Notes sound as you add, click and move them, through the rows the sequence plays
 ## Loopers {#loopers}
 A looper records the notes you play from one input into its rows, and loops them, in time.
 - **+ Looper** asks what it records (an input) and which row it plays into, then its name.
-- **Its row:** the record/play button, its name, **Undo** (the last pass), **Clear**, **Keep** (makes it a sequence, so it's saved), **Input**, **Q** (quantize), start at the next **Bar** or **Beat**, its length (fixed, or ended by a press), and **Clean**, which skips the short wrong note a finger catches beside the right one.
-- **Click a looper's row** to make it the current one: the one the footswitch drives.
+- **Recording, no footswitch needed:** click the red **●** at the row's left. It blinks while it waits for the next bar (or beat), then records what you play. Click it again to end the loop (rounded up to the bar): it plays from the start at once. Click again to stop. A footswitch's tap does the same, and holding it while the loop plays records an overdub.
+- **Its row:** the record/play button, its name, **Undo** (the last pass), **Clear**, **Keep** (makes it a sequence, so it's saved), **Input**, **Q** (quantize), start at the next **Bar** or **Beat**, its length (fixed, or **Tap to end**: the next tap ends it), and **Clean**, which skips the short wrong note a finger catches beside the right one.
+- **Click a looper's row** to make it the current one: the one the footswitch drives, marked "(footswitch)" after its name.
 - **What a looper records isn't saved**: each performance starts fresh. Keep it as a sequence to save it.
 - Its red X removes it at once, without asking (nothing recorded is lost that would have been saved).
 :::
@@ -268,7 +269,7 @@ A looper records the notes you play from one input into its rows, and loops them
 <summary class="disclosure-title subtle">The looper footswitch</summary>
 
 ::: disclosure-content
-One footswitch drives the current looper. Learn it from the looper row's MIDI button. A momentary switch (one that sends press and release) is needed for overdubs; a latching pedal gives taps only.
+One footswitch drives the current looper; it's optional. Learn it from the MIDI button in any looper's row (it's the same switch in every row and every song). A momentary switch (one that sends press and release) is needed for overdubs; a latching pedal gives taps only.
 
 | State | Tap | Hold |
 |---|---|---|
@@ -320,7 +321,7 @@ A Control Link ties a hardware control (a knob, a fader, an expression pedal) to
 - **All Control Links** (Cmd-L, the File menu, or the bottom of any Control Links menu) lists every link, this song's then all songs', with what each drives and whether it's waiting for pick-up, not connected or overridden. Click one to open it (**Done** comes back to the list), the red X removes it, and **+ New Control Link** makes one for anything: choose what it drives, then move the control or choose it from a list.
 - **The Control Link panel:** **Listens to** shows the link's input, group, channel and controller as menus, to change any of them on screen (**Learn again** changes them by moving a control). Per target, a range (drag B, the control's bottom, and T, its top, either way round; Shift for fine) and a curve. Each link is **pick-up** (it waits until the control reaches the parameter, so the sound never leaps) or **jump**. **+ Add target** gives one control more to drive; **Remove** takes the link away.
 - **Scope:** **This song** (saved in the rack) or **All songs** (saved in the rig: the mod wheel can drive a plugin's tremolo in every song that has that plugin). A row's links start as this song's, the buses' and master's as all songs'.
-- A control used by a link goes nowhere else in that song's rows, unless the link passes it on (**Pass on too**). A control that a trigger uses (the transport's, a sequence's, the setlist's, the looper switch, Panic) can't be a link's too.
+- A control used by a link goes nowhere else in that song's rows, unless the link passes it on (**Pass on too**). A control that a trigger uses (the transport's, a sequence's, the setlist's, the looper footswitch, Panic) can't be a link's too.
 
 A level link works like a volume pedal after the fader: the fader doesn't move, and the two multiply.
 :::

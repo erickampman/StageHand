@@ -983,7 +983,7 @@ std::string RackController::triggerOn(const MidiSourceRef& source, std::uint8_t 
             if (t.action != SetlistTrigger::Action::Song && t.control == SequenceTrigger::Control::Controller &&
                 t.group == group && t.channel == channel && t.number == number && overlaps(t.source))
                 return "the setlist's";
-    if (const auto& t = session.rig().saved.looperSwitch; t && answers(*t)) return "the looper switch";
+    if (const auto& t = session.rig().saved.looperSwitch; t && answers(*t)) return "the looper footswitch";
     if (const auto& t = session.rig().saved.panic; t && answers(*t)) return "Panic's";
     return {};
 }

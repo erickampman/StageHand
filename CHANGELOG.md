@@ -18,6 +18,10 @@ All notable changes to StageHand. Versions follow the git tags; the format is
 
 ### Changed
 
+- The looper's wording: its length reads **Tap to end** (was "By press"); the footswitch menu
+  says the switch is optional, that the row's record button does the same, which looper it
+  works, and what a tap and a hold do, as greyed notes under its choices. The current looper is
+  marked "(footswitch)". The help's Loopers section starts with how to record without one.
 - The tempo counts the beat the click counts: in 6/8, 9/8 and 12/8 a dotted quarter, so 6/8 at
   120 BPM has two beats a bar at 120 a minute. A sequence's rate is per that beat too (in 6/8,
   3 per beat is eighth notes), and the sequence editor's ruler shows bar.beat. "Next beat"

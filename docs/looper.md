@@ -222,6 +222,15 @@ Keep leaves them out of the sequence when it's on. Tests: `testExactlyOnce`,
 `testFatFingers` (looper), the setting in `testLoopers` (controller) and the
 rack file tests.
 
+**Wording (2026-12-14):** asked for after a first try found it unclear how
+a loop starts and ends. A fixed length's opposite reads **Tap to end** (was
+"By press"; its menu "Tap to end (rounded up to the bar or beat)"). The MIDI
+button's menu is "Looper footswitch (optional; the same in every song)":
+Learn a footswitch..., Remove, then greyed notes (the row's record button
+does the same; it works the highlighted looper; tap records, plays, stops;
+hold while playing overdubs). The current looper is marked "(footswitch)".
+No on-screen overdub yet: a click is a tap.
+
 ## Open questions
 
 None at the moment (answered 2026-10-02: one button, tap to record, play,

@@ -1721,7 +1721,7 @@ void RackWidget::drawLooperRow(const LooperRowModel& l, float y) {
     if (renamingId == renameKey) moveTextField(nameX - 6.0f, y + 3.0f, textW, 24.0f);   // it follows the row
     save();
     scissor(nameX, y, textW, kSeqRowH);
-    label(nameX, y + 15.0f, l.name + (l.current ? "   (looper switch)" : ""), 14.0f, kText);
+    label(nameX, y + 15.0f, l.name + (l.current ? "   (footswitch)" : ""), 14.0f, kText);
     std::string detail = state;
     if (l.lengthBeats > 0.0) {   // the rack's beats (6/8: dotted quarters); the loop counts quarters
         const auto& t = controller.view().transport;
@@ -1810,7 +1810,7 @@ void RackWidget::drawLooperRow(const LooperRowModel& l, float y) {
         openMenu(std::move(m));
     });
     x += 64.0f;
-    const std::string length = l.fixedLength == 0 ? "By press"
+    const std::string length = l.fixedLength == 0 ? "Tap to end"
                                : std::to_string(l.fixedLength) + (l.fixedInBars ? (l.fixedLength == 1 ? " bar" : " bars")
                                                                                 : (l.fixedLength == 1 ? " beat" : " beats"));
     dropdown(x, y + 10.0f, 76.0f, 24.0f, length, kText);
@@ -1818,10 +1818,10 @@ void RackWidget::drawLooperRow(const LooperRowModel& l, float y) {
         Menu m;
         m.x     = x;
         m.y     = y + 36.0f;
-        m.w     = 240.0f;
-        m.title = "Length";
-        m.items.push_back(MenuItem{"Ended by a press", [this, id] { controller.setLooperLength(id, 0, true); },
-                                   l.fixedLength == 0});
+        m.w     = 300.0f;
+        m.title = "Loop length";
+        m.items.push_back(MenuItem{"Tap to end (rounded up to the bar or beat)",
+                                   [this, id] { controller.setLooperLength(id, 0, true); }, l.fixedLength == 0});
         for (const std::uint32_t n : {1u, 2u, 4u, 8u})
             m.items.push_back(MenuItem{std::to_string(n) + (n == 1 ? " bar" : " bars"),
                                        [this, id, n] { controller.setLooperLength(id, n, true); },
@@ -1927,14 +1927,20 @@ void RackWidget::openLooperSwitchMenu(float x, float y) {
     Menu                 m;
     m.x     = x;
     m.y     = y;
-    m.w     = 380.0f;
-    m.title = view.looperSwitchLearning ? "Press the footswitch..." : "Looper switch: drives the current looper (all songs)";
+    m.w     = 420.0f;
+    m.title = view.looperSwitchLearning ? "Press the footswitch..." : "Looper footswitch (optional; the same in every song)";
     if (view.looperSwitchLearning) m.items.push_back(MenuItem{"Stop learning", [this] { controller.cancelLearn(); }});
-    else m.items.push_back(MenuItem{"Learn (a momentary switch, for hold)", [this] { controller.learnLooperSwitch(); }});
+    else
+        m.items.push_back(MenuItem{view.looperSwitch.empty() ? "Learn a footswitch..." : "Learn another footswitch...",
+                                   [this] { controller.learnLooperSwitch(); }});
     if (!view.looperSwitch.empty())
         m.items.push_back(MenuItem{"Remove " + view.looperSwitch + (view.looperSwitchConnected ? "" : " (not connected)"),
                                    [this] { controller.removeLooperSwitch(); }, false, true});
-    m.items.push_back(MenuItem{"Tap: record, play, stop.  Hold while playing: overdub.", {}});
+    // How it works, greyed: notes, not choices.
+    m.items.push_back(MenuItem{"No footswitch? Click the record button at the row's left.", {}});
+    m.items.push_back(MenuItem{"It works the highlighted looper; click a row to choose it.", {}});
+    m.items.push_back(MenuItem{"Tap: record, then play, then stop.", {}});
+    m.items.push_back(MenuItem{"Hold while playing: overdub (a momentary switch).", {}});
     openMenu(std::move(m));
 }
 
