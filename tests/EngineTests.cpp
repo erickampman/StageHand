@@ -870,14 +870,14 @@ void testTransport() {
     now = engine->transport();
     CHECK(now.numerator == 3 && now.barNumber == 2 && std::fabs(now.barStartBeats - 7.0) < 1e-9);
 
-    // 6/8: bars of 3 quarter-note beats. Invalid signatures and tempos are
-    // refused or clamped.
+    // 6/8: the tempo counts dotted quarters; the transport tells quarter notes
+    // (1.5 a beat). Invalid signatures and tempos are refused or clamped.
     engine->setTimeSignature(6, 8);
     engine->setTimeSignature(5, 6);    // not a power of two: ignored
     engine->setTimeSignature(0, 4);    // ignored
     engine->setTempo(1000.0);          // clamped
     now = engine->transport();
-    CHECK(now.numerator == 6 && now.denominator == 8 && now.tempoBpm == Engine::kMaxTempo);
+    CHECK(now.numerator == 6 && now.denominator == 8 && now.tempoBpm == Engine::kMaxTempo * 1.5);
 
     // Stop: after that block, back to beat 0 and not playing; Toggle starts again.
     engine->sendTransportCommand(Engine::TransportCommand::Stop);
@@ -934,19 +934,20 @@ void testClick() {
     CHECK(crossings(0) > crossings(24000) + 8);                   // the downbeat is higher
     CHECK(std::fabs(*std::max_element(aux[0].begin(), aux[0].end())) <= 0.5f);
 
-    // 6/8, counted: a dotted quarter (36000 frames); every note: an eighth (12000).
+    // 6/8 at 120: the tempo counts dotted quarters (24000 frames); every note:
+    // an eighth (8000).
     engine->sendTransportCommand(Engine::TransportCommand::Stop);
     run(480);
     engine->setTimeSignature(6, 8);
     engine->sendTransportCommand(Engine::TransportCommand::Start);
     run(96000);
-    CHECK((onsets(96000) == std::vector<std::uint32_t>{1, 36001, 72001}));
+    CHECK((onsets(96000) == std::vector<std::uint32_t>{1, 24001, 48001, 72001}));
     engine->sendTransportCommand(Engine::TransportCommand::Stop);
     run(480);
     engine->setClick(true, true, 0.5f);
     engine->sendTransportCommand(Engine::TransportCommand::Start);
     run(48000);
-    CHECK((onsets(48000) == std::vector<std::uint32_t>{1, 12001, 24001, 36001}));
+    CHECK((onsets(48000) == std::vector<std::uint32_t>{1, 8001, 16001, 24001, 32001, 40001}));
 
     // Off: silence, running or not.
     engine->setClick(false, false, 0.5f);
@@ -1034,14 +1035,14 @@ void testCountIn() {
     CHECK(std::abs(crossings(0) - crossings(24000)) <= 2);
     CHECK(engine->transport().running && std::fabs(engine->transport().beatPosition - 2.0) < 1e-9);
 
-    // 6/8 counts its dotted beats: half a bar is one pulse (36000 frames).
+    // 6/8 counts its dotted beats: half a bar is one pulse (24000 frames at 120).
     engine->sendTransportCommand(Engine::TransportCommand::Stop);
     run(480);
     engine->setTimeSignature(6, 8);
     engine->sendTransportCommand(Engine::TransportCommand::Start);
     run(48000);
     CHECK(onsets(48000) == std::vector<std::uint32_t>{1});
-    CHECK(engine->transport().running && std::fabs(engine->transport().beatPosition - 0.5) < 1e-9);   // bar 1 at 36000
+    CHECK(engine->transport().running && std::fabs(engine->transport().beatPosition - 1.5) < 1e-9);   // bar 1 at 24000
 
     // Start during the count-in: nothing; Stop: cancelled, stopped at bar 1.
     engine->sendTransportCommand(Engine::TransportCommand::Stop);

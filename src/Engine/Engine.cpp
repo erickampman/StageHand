@@ -1,4 +1,5 @@
 #include "Engine/Engine.h"
+#include "Core/Meter.h"
 
 #include <algorithm>
 #include <cmath>
@@ -304,10 +305,10 @@ void Engine::setTimeSignature(int numerator, int denominator) noexcept {
 
 Engine::Transport Engine::transport() const noexcept {
     Transport t;
-    t.tempoBpm         = tempo.load(std::memory_order_relaxed);
     const auto sig     = signature.load(std::memory_order_relaxed);
     t.numerator        = static_cast<int>(sig >> 16);
     t.denominator      = static_cast<int>(sig & 0xFFFF);
+    t.tempoBpm         = quarterBpm(tempo.load(std::memory_order_relaxed), t.numerator, t.denominator);
     t.beatPosition     = publishedBeat.load(std::memory_order_relaxed);
     t.barStartBeats    = publishedBarStart.load(std::memory_order_relaxed);
     t.barNumber        = publishedBar.load(std::memory_order_relaxed);
@@ -394,13 +395,15 @@ Engine::DspLoad Engine::takeDspLoad() noexcept {
 
 // Read this block's tempo and signature. A new signature starts at the current
 // bar's start (under the old one), so bars stay contiguous.
+// The tempo counts the rack's beat (Core/Meter.h); the clock counts quarter notes.
 void Engine::advanceTransport(const AudioCallbackContext& ctx) noexcept {
-    clock.tempoBpm      = tempo.load(std::memory_order_relaxed);
-    clock.beatsPerFrame = ctx.time.sampleRate > 0.0 ? clock.tempoBpm / 60.0 / ctx.time.sampleRate : 0.0;
-
     const auto sig         = signature.load(std::memory_order_relaxed);
     const int  numerator   = static_cast<int>(sig >> 16);
     const int  denominator = static_cast<int>(sig & 0xFFFF);
+    clock.tempoBpm         = quarterBpm(tempo.load(std::memory_order_relaxed), numerator, denominator);
+    clock.beatsPerFrame    = ctx.time.sampleRate > 0.0 ? clock.tempoBpm / 60.0 / ctx.time.sampleRate : 0.0;
+    clock.beatBeats        = beatQuarters(numerator, denominator);
+
     if (numerator == clock.numerator && denominator == clock.denominator) return;
     const TimeInfo now  = timeAt(ctx, 0);
     clock.barAnchorBeat = now.barStartBeats;
@@ -437,6 +440,7 @@ void Engine::makeSequenceBlock(const AudioCallbackContext& ctx) noexcept {
     block.frames        = ctx.frameCount;
     block.barStartBeats = now.barStartBeats;
     block.barBeats      = clock.numerator * 4.0 / clock.denominator;
+    block.beatBeats     = clock.beatBeats;
 }
 
 // Beat 0 at `frame`: the clock is set back so that frame lands on it (plugins

@@ -58,7 +58,7 @@ Started with no arguments, StageHand reopens the last set at the song it was on,
 
 **The toolbar, below it, left to right:**
 - **The rack's name**, with what Cmd-S would save under it: "unsaved changes", "3 songs unsaved", "unsaved rig changes" or "unsaved set changes".
-- **Tempo**: drag up or down to change it (Shift for fine steps), use the wheel, or double-click for 120.
+- **Tempo**: drag up or down to change it (Shift for fine steps), use the wheel, or double-click for 120. It counts the beat the lights and the click count: in 6/8, 9/8 and 12/8 a dotted quarter (6/8 at 120 is two beats a bar, 120 a minute), in 7/8 an eighth, otherwise the time signature's note.
 - **Tap**: tap the tempo in.
 - **Start/Stop** (▶ / ■): the transport. Green while running.
 - **Panic**: all notes off ([Panic](#panic)).
@@ -206,7 +206,7 @@ The dock grows with its rows, up to a little over half the window, then scrolls.
 ## Sequences {#sequences}
 A sequence is a loop of notes that plays into rows you choose, on top of their live input.
 - **+ Sequence** asks for **MIDI 2.0 (EDO pitches)** or **MIDI 1.0 (note numbers)**, then where it plays: an existing row, a new row, or none yet. Then type its name.
-- **Its row:** Play/Stop, its name (click to rename), where it plays (click to choose rows), **Edit**, a mini-map of its notes, **At Start**, **Rate**, its length, **launch** (the next bar, the next beat, or at once), **Repeat**, and its MIDI triggers.
+- **Its row:** Play/Stop, its name (click to rename), where it plays (click to choose rows), **Edit**, a mini-map of its notes, **At Start**, **Rate** (units per beat, the tempo's beat: 4 is sixteenths in 4/4, 3 is eighths in 6/8), its length, **launch** (the next bar, the next beat, or at once), **Repeat**, and its MIDI triggers.
 - **Play/Stop** waits for the launch point and blinks until then. Started while the transport is stopped, it starts the transport too, on beat 1.
 - **At Start** sequences begin with the transport, however it's started: that's how a song's parts start together.
 - **The MIDI button** learns a pad or pedal to start, stop or toggle it. One pad can drive several sequences.

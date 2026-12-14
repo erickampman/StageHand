@@ -84,7 +84,7 @@ struct CompiledSequence {
     MidiProtocol                     protocol     = MidiProtocol::Midi2;
     std::uint8_t                     channel      = 0;
     std::uint8_t                     group        = 0;
-    double                           unitsPerBeat = 4.0;
+    double                           unitsPerBeat = 4.0;   // per quarter note (the clock's beat)
     std::uint32_t                    length       = 16;
     LaunchQuantize                   launch       = LaunchQuantize::Bar;
     bool                             repeat       = true;
@@ -114,8 +114,10 @@ struct CompiledSequence {
     };
     std::vector<Trigger> triggers;
 
+    // `beatQuarters`: the rack's beat in quarter notes (Core/Meter.h), which
+    // the sequence's rate counts units per.
     static CompiledSequence compile(const Sequence& sequence, MidiSourceHandle source,
-                                    std::shared_ptr<SequenceRuntime> runtime);
+                                    std::shared_ptr<SequenceRuntime> runtime, double beatQuarters = 1.0);
 };
 
 // One note of `sequence` as playback would send it (MIDI 2.0: on the note
@@ -180,10 +182,13 @@ public:
         std::uint32_t frames        = 0;
         double        barStartBeats = 0.0;   // of the bar containing `beat`
         double        barBeats      = 4.0;
+        double        beatBeats     = 1.0;   // the rack's beat (Core/Meter.h): 6/8 1.5
 
         // The rest of the block from `frame` on: where something that happens
         // at that frame (a trigger) takes effect.
         Block from(std::uint32_t frame) const noexcept;
+        // The next line of the rack's beat at or after `beat` (counted from the bar).
+        double nextBeat() const noexcept;
     };
 
     // --- the loopers (docs/looper.md; Looper.cpp). Audio thread.

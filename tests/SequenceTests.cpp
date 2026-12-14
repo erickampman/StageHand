@@ -14,6 +14,7 @@
 
 #include "Check.h"
 #include "uw/ump/Ump.h"
+#include "Core/Meter.h"
 #include "Core/UwNames.h"
 #include "Engine/Engine.h"
 #include "FakePlugin.h"
@@ -58,8 +59,8 @@ struct Rig {
     }
 
     void set(const Sequence& seq, std::vector<CompiledSequence::Trigger> triggers = {},
-             TransportControl transport = {}, const Sequence* other = nullptr) {
-        std::vector<CompiledSequence> list{CompiledSequence::compile(seq, kSeq, runtime)};
+             TransportControl transport = {}, const Sequence* other = nullptr, double beatQuarters = 1.0) {
+        std::vector<CompiledSequence> list{CompiledSequence::compile(seq, kSeq, runtime, beatQuarters)};
         list[0].triggers = std::move(triggers);
         if (other != nullptr) list.push_back(CompiledSequence::compile(*other, kSeq + 1, otherRuntime));
         engine->commitSequences(std::make_unique<SequenceSet>(std::move(list), std::move(transport)));
@@ -174,6 +175,53 @@ void testLaunchQuantize() {
     beat.engine->sendSequenceCommand(kSeq, SequenceCommand::Start);
     beat.run(24000 * 2);
     CHECK(at(beat.find(true, 60), 24000));   // the next beat
+}
+
+// 6/8 at 120 BPM counts dotted quarters (Core/Meter.h): a beat is 24000
+// frames, a bar 48000, and rate 3 is eighth notes (8000 frames). The clock
+// still counts quarter notes (16000 frames each).
+static_assert(beatQuarters(6, 8) == 1.5 && beatsPerBar(6, 8) == 2);
+static_assert(beatQuarters(4, 4) == 1.0 && beatsPerBar(4, 4) == 4);
+static_assert(beatQuarters(7, 8) == 0.5 && beatsPerBar(7, 8) == 7);
+static_assert(beatQuarters(12, 8) == 1.5 && beatsPerBar(12, 8) == 4);
+static_assert(beatQuarters(2, 2) == 2.0 && quarterBpm(120.0, 6, 8) == 180.0);
+
+void testCompoundMeter() {
+    Sequence s = midi1({{0, 1, 60, 100}, {3, 2, 64, 90}}, 6);   // one 6/8 bar of eighths
+    s.rate     = SequenceRate{3, 1};
+    {
+        Rig rig;
+        rig.engine->setTimeSignature(6, 8);
+        rig.set(s, {}, {}, nullptr, beatQuarters(6, 8));
+        rig.engine->sendSequenceCommand(kSeq, SequenceCommand::Start);
+        rig.run(48000 * 2);   // two bars, two passes
+        CHECK(at(rig.find(true, 60), 0));
+        CHECK(at(rig.find(false, 60), 8000));
+        CHECK(at(rig.find(true, 64), 24000));       // the bar's second beat
+        CHECK(at(rig.find(false, 64), 40000));
+        CHECK(at(rig.find(true, 60, 1), 48000));    // the next bar
+        CHECK(rig.engine->transport().tempoBpm == 180.0);   // plugins hear quarter notes
+    }
+    {   // Next beat: the dotted beat's line (24000), not the next quarter (32000).
+        Rig rig;
+        rig.engine->setTimeSignature(6, 8);
+        s.launch = LaunchQuantize::Beat;
+        rig.set(s, {}, {}, nullptr, beatQuarters(6, 8));
+        rig.run(19200);
+        rig.engine->sendSequenceCommand(kSeq, SequenceCommand::Start);
+        rig.run(48000);
+        CHECK(at(rig.find(true, 60), 24000));
+    }
+    {   // Next bar: two dotted beats.
+        Rig rig;
+        rig.engine->setTimeSignature(6, 8);
+        s.launch = LaunchQuantize::Bar;
+        rig.set(s, {}, {}, nullptr, beatQuarters(6, 8));
+        rig.run(4800);
+        rig.engine->sendSequenceCommand(kSeq, SequenceCommand::Start);
+        rig.run(48000 * 2);
+        CHECK(at(rig.find(true, 60), 48000));
+    }
 }
 
 void testStops() {
@@ -834,6 +882,7 @@ void testCountIn() {
 int main() {
     testTimingAndLoop();
     testLaunchQuantize();
+    testCompoundMeter();
     testStops();
     testRepeatOff();
     testNoteOffOffset();

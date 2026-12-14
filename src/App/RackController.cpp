@@ -604,7 +604,8 @@ void RackController::takeKeptLoops() {
             if (loop.length <= 0.0) {
                 notice(setup.name + ": nothing to keep yet (record a loop first)");
             } else {
-                Sequence seq = loopToSequence(loop, setup.quantize, setup.atBar, setup.cleanup);
+                Sequence seq = loopToSequence(loop, setup.quantize, setup.atBar, setup.cleanup, session.timeSigNumerator(),
+                                              session.timeSigDenominator());
                 seq.id       = session.addSequence(seq.protocol);
                 seq.name     = setup.name;
                 seq.targets  = setup.targets;

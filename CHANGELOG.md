@@ -5,6 +5,15 @@ All notable changes to StageHand. Versions follow the git tags; the format is
 
 ## [Unreleased]
 
+### Changed
+
+- The tempo counts the beat the click counts: in 6/8, 9/8 and 12/8 a dotted quarter, so 6/8 at
+  120 BPM has two beats a bar at 120 a minute. A sequence's rate is per that beat too (in 6/8,
+  3 per beat is eighth notes), and the sequence editor's ruler shows bar.beat. "Next beat"
+  launches and the looper's beat follow it. 4/4 and other quarter-note meters are unchanged.
+  Racks saved before in a compound meter keep their number, so they play 1.5 times faster;
+  in 7/8 or 5/8 the number now counts eighths, in 2/2 halves.
+
 ## [0.9.2] - 2026-12-08
 
 No changes; released with the other products at 0.9.2.

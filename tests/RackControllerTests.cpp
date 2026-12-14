@@ -437,12 +437,12 @@ void testTransport() {
     }
     controller.setTimeSignature(6, 8);
 
-    // The beat lights follow the engine's clock: 640 frames at 97.3 BPM is 0.02
-    // beats, still the lit start of the first beat.
+    // The beat lights follow the engine's clock: 640 frames at 97.3 BPM (dotted
+    // quarters, 145.95 quarters) is 0.03 quarter notes, still the lit start of the first beat.
     rig.engine->sendTransportCommand(Engine::TransportCommand::Start);
     for (int i = 0; i < 10; ++i) runBlock(*rig.engine);
     controller.tick(1.2);
-    CHECK(std::fabs(view.transport.beatPosition - 640.0 * 97.3 / 60.0 / 48000.0) < 1e-9);
+    CHECK(std::fabs(view.transport.beatPosition - 640.0 * 97.3 * 1.5 / 60.0 / 48000.0) < 1e-9);
     CHECK(view.transport.beatInBar == 0 && view.transport.onBeat);
     CHECK(view.modified);
 

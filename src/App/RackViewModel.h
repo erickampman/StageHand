@@ -145,7 +145,7 @@ struct StatusModel {
 
 // The host transport (docs/sequences.md, section 1). Beats are quarter notes.
 struct TransportModel {
-    double tempoBpm     = 120.0;
+    double tempoBpm     = 120.0;   // the rack's beats a minute (6/8: dotted quarters; Core/Meter.h)
     int    numerator    = 4;
     int    denominator  = 4;
     double beatPosition = 0.0;   // as of the last audio block

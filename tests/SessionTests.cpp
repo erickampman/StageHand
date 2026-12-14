@@ -288,10 +288,10 @@ void testTransport() {
     session.load(rack, 48000.0, report);
     CHECK(!session.modified());
     runBlock(*engine);   // the rack's tempo and signature come with its switch
-    CHECK(engine->transport().tempoBpm == 90.0 && engine->transport().numerator == 6);
+    CHECK(engine->transport().tempoBpm == 135.0 && engine->transport().numerator == 6);   // in quarter notes
 
     session.setTempo(133.3);
-    CHECK(session.modified() && engine->transport().tempoBpm == 133.3);
+    CHECK(session.modified() && std::fabs(engine->transport().tempoBpm - 133.3 * 1.5) < 1e-9);
     CHECK(!session.setTimeSignature(3, 5));   // refused; unchanged
     CHECK(session.setTimeSignature(3, 4) && engine->transport().numerator == 3);
     session.setTempo(5.0);                    // clamped

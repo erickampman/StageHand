@@ -42,6 +42,17 @@ tempo-synced plugins (LFOs, delays, arpeggiators).
   light. Time signature is a small menu.
 - **Later:** follow incoming MIDI clock, send MIDI clock out.
 
+- **The beat (revised 2026-12-14).** The tempo counts the rack's beat, the
+  one the beat lights and the click count: a compound meter's dotted beat
+  (6/8, 9/8, 12/8), else the meter's own note (4/4 a quarter, 7/8 an eighth,
+  2/2 a half). So 6/8 at 120 BPM is 120 dotted quarters a minute, two beats a
+  bar. One rule, `metronomePulse()` (uw-core), through `Core/Meter.h`. The
+  engine's clock and CLAP's timeline still count quarter notes: the engine
+  converts (`quarterBpm()`), so plugins get the quarter-note tempo DAWs send.
+  Was: BPM counted quarter notes in every meter (a 6/8 bar was 3 beats), while
+  the lights and the click counted dotted beats. Racks saved before keep their
+  number, so a compound-meter rack plays 1.5 times faster than it did.
+
 Implemented 2026-09-29 (milestone 1): `Engine::setTempo()` /
 `setTimeSignature()` / `transport()`, per-chunk `TimeInfo` with beat position
 and bar, CLAP's beats timeline, `tempo` and `timeSignature` in `rack.json`,
@@ -76,9 +87,11 @@ Sequence
   later as additions. (Swing and slop came 2026-11-02, as settings of the
   whole sequence: see "Swing and slop".)
 - **Rate is units per beat,** as a ratio. At 1/2, a unit lasts two beats; 3
-  and 1/3 give triplets. A beat is the tempo's beat, and BPM counts quarter
-  notes (the CLAP and DAW convention): at rate 4 a unit is always a sixteenth
-  note, and a 6/8 bar is 3 beats long.
+  and 1/3 give triplets. A beat is the tempo's beat, the rack's (section 1,
+  revised 2026-12-14): in 4/4 rate 4 is sixteenths; in 6/8 a beat is a dotted
+  quarter, so rate 3 is eighths and a bar is 2 beats. The editor's ruler counts
+  bar.beat (1.1 1.2 2.1 in 6/8), with the bar lines drawn heavier. (Was: a beat
+  was always a quarter note, and a 6/8 bar 3 beats long.)
 - **Note-off offset (per sequence).** Each note-off is sent `noteOffOffsetMs`
   after its note's end: positive for legato overlap, negative for staccato. In
   milliseconds, so it doesn't change with tempo or rate. A note always lasts at

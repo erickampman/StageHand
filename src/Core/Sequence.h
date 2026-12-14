@@ -26,8 +26,9 @@ struct SequenceNote {
     bool operator==(const SequenceNote&) const = default;
 };
 
-// Units per beat as a ratio: 4/1 = sixteenth notes, 1/2 = a unit every two beats.
-// A beat is the tempo's beat (a quarter note).
+// Units per beat as a ratio: 4/1 = sixteenth notes in 4/4, 1/2 = a unit every
+// two beats. A beat is the rack's (Core/Meter.h): 6/8 a dotted quarter, so 3/1
+// is eighth notes there.
 struct SequenceRate {
     std::uint16_t numerator   = 4;
     std::uint16_t denominator = 1;

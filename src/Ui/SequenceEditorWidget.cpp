@@ -6,6 +6,8 @@
 #include <tuple>
 #include <utility>
 
+#include "Core/Meter.h"
+
 namespace stagehand {
 
 namespace dgl = DGL_NAMESPACE;
@@ -131,7 +133,7 @@ void SequenceEditorWidget::drawGrid(const Sequence& seq) {
     scissor(x0, y0, w, h);
     const double upb      = seq.rate.unitsPerBeat();
     const auto&  t        = controller.view().transport;
-    const double barUnits = upb * t.numerator * 4.0 / t.denominator;
+    const double barUnits = upb * beatsPerBar(t.numerator, t.denominator);   // the rate counts the rack's beats
     for (std::uint32_t u = 0; u <= seq.length; ++u) {
         const float x = x0 + static_cast<float>(u) * uw - scrollX;
         if (x < x0 - 1.0f || x > x0 + w) continue;
@@ -200,15 +202,24 @@ void SequenceEditorWidget::drawRuler(const Sequence& seq) {
     region(kStripW, 0, width() - kStripW, kRulerH, nullptr);
     save();
     scissor(x0, 0, canvasW(), kRulerH);
+    // Bar.beat, in the rack's beats (6/8: two a bar): 1.1 1.2 2.1 ...
     const double upb      = seq.rate.unitsPerBeat();
+    const auto&  t        = controller.view().transport;
+    const int    perBar   = std::max(1, beatsPerBar(t.numerator, t.denominator));
     const float  beatW    = static_cast<float>(upb) * uw;
-    const int    skip     = beatW >= 22.0f ? 1 : static_cast<int>(std::ceil(22.0f / beatW));   // don't crowd
+    const bool   crowded  = beatW < 30.0f;   // bars only, then every so many bars
+    const int    skip     = !crowded ? 1
+                                     : perBar * std::max(1, static_cast<int>(std::ceil(30.0f / (beatW * perBar))));
     for (int beat = 0; beat * upb < seq.length; beat += skip) {
-        const float x = x0 + static_cast<float>(beat * upb) * uw - scrollX;
-        label(x + 3.0f, kRulerH / 2, std::to_string(beat + 1), 11.0f, kDim);
+        const float x    = x0 + static_cast<float>(beat * upb) * uw - scrollX;
+        const int   bar  = beat / perBar + 1;
+        const int   in   = beat % perBar + 1;
+        const bool  line = in == 1;
+        label(x + 3.0f, kRulerH / 2, crowded ? std::to_string(bar) : std::to_string(bar) + "." + std::to_string(in),
+              11.0f, line ? kText : kDim);
     }
     restore();
-    label(kStripW + 8.0f, kRulerH / 2, "beat", 10.0f, kDim);
+    label(kStripW + 8.0f, kRulerH / 2, crowded ? "bar" : "bar.beat", 10.0f, kDim);
 }
 
 void SequenceEditorWidget::settingRow(float y, const char* name) {

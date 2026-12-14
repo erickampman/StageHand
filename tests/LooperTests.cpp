@@ -319,6 +319,14 @@ void testLoopToSequence() {
           fine.notes.size() == 2 && fine.notes[0].length == 38);   // 0.6 beats
     const Sequence coarse = loopToSequence(loop, 2.0, true);   // half notes: a unit every two beats
     CHECK(coarse.rate == (SequenceRate{1, 2}) && coarse.length == 4);
+    // In 6/8 the rate counts dotted quarters: sixteenths are 6 a beat, the
+    // same units; 64ths (96 a beat) are past 64, so 32nds.
+    const Sequence compound = loopToSequence(loop, 0.25, false, true, 6, 8);
+    CHECK(compound.rate == (SequenceRate{6, 1}) && compound.length == 32 && compound.notes.size() == 2 &&
+          compound.notes[1].start == 4);
+    const Sequence compoundFine = loopToSequence(loop, 0.0, true, true, 6, 8);
+    CHECK(compoundFine.rate == (SequenceRate{48, 1}) && compoundFine.length == 256);
+    CHECK(loopToSequence(loop, 0.5, false, true, 7, 8).rate == (SequenceRate{1, 1}));   // eighths in 7/8
 
     // Through the engine: a copy of what was recorded; while recording, none.
     CompiledLooper settings;

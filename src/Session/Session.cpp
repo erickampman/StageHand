@@ -1,4 +1,5 @@
 #include "Session/Session.h"
+#include "Core/Meter.h"
 
 #include <algorithm>
 #include <cmath>
@@ -492,7 +493,7 @@ bool Session::setTimeSignature(int numerator, int denominator) {
     sigNumerator   = numerator;
     sigDenominator = denominator;
     engine.setTimeSignature(numerator, denominator);
-    dirty = true;
+    sequencesDirty = dirty = true;   // their rates count the meter's beat (Core/Meter.h)
     return true;
 }
 
@@ -1018,7 +1019,8 @@ std::unique_ptr<SequenceSet> Session::buildSequences() const {
         }
     };
     for (const SequenceEntry& entry : sequenceList) {
-        CompiledSequence c = CompiledSequence::compile(entry.sequence, entry.source, entry.runtime);
+        CompiledSequence c = CompiledSequence::compile(entry.sequence, entry.source, entry.runtime,
+                                                       beatQuarters(sigNumerator, sigDenominator));
         compileTriggers(entry.sequence.triggers, entry.triggerSources, c.triggers);
         compiled.push_back(std::move(c));
     }

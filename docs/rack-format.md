@@ -114,7 +114,7 @@ get a **layer**.
 | `format` | yes | Always `"stagehand-rack"` |
 | `version` | yes | Format version. A newer version is refused, not guessed at |
 | `name` | no | Display name; defaults to the bundle's name |
-| `tempo` | no | The host tempo in BPM (quarter notes), 20-400; default 120. Plugins get it through CLAP's transport, and sequences follow it |
+| `tempo` | no | The host tempo in BPM, 20-400; default 120. It counts the meter's beat (the click's): a dotted quarter in 6/8, 9/8 and 12/8, else the meter's note (docs/sequences.md, section 1). Plugins get it in quarter notes, through CLAP's transport, and sequences follow it |
 | `timeSignature` | no | `[numerator, denominator]`: 1-32 over 1, 2, 4, 8, 16 or 32; default `[4, 4]` |
 | `slots` | yes | Plugin slots, in order |
 | `sequences` | no | The rack's step sequences; see "Sequences" |
@@ -278,7 +278,7 @@ additive field, so the format version doesn't change.
 | `source` | `"all"` | The input it records (see "Sources"; not `"none"`) |
 | `channels` | all | The channels it records, 1-16 |
 | `targets` | none | The slots it plays into; each must be one of the rack's |
-| `quantize` | `"1/4"` (a sixteenth: a quarter of a beat) | Beats, as `"1/4"`, `"1"`, `"2"`..., or `"off"` |
+| `quantize` | `"1/4"` (a sixteenth: a quarter of a quarter note) | Quarter notes, as `"1/4"`, `"1"`, `"2"`..., or `"off"` (whatever the meter) |
 | `start` | `"bar"` | `"bar"` or `"beat"`: where it starts, ends and stops |
 | `length` | none: ended by a press | `{"bars": N}` or `{"beats": N}` |
 | `cleanup` | `true` | Fat fingers' slips left out (docs/looper.md, 7c); written only when `false` |

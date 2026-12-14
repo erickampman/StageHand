@@ -237,10 +237,11 @@ public:
     enum class TransportCommand : std::uint8_t { Start, Stop, Toggle };
     // At the next block's start. False if the queue is full (try again next tick).
     bool sendTransportCommand(TransportCommand command) noexcept;
+    // The rack's tempo: its beats a minute (Core/Meter.h: 6/8 counts dotted quarters).
     void setTempo(double bpm) noexcept;                       // clamped to kMinTempo..kMaxTempo
     void setTimeSignature(int numerator, int denominator) noexcept;
     struct Transport {
-        double       tempoBpm      = 120.0;
+        double       tempoBpm      = 120.0; // quarter notes a minute, as beatPosition counts them
         int          numerator     = 4;
         int          denominator   = 4;
         double       beatPosition  = 0.0;   // as of the last block (for display)
@@ -603,8 +604,9 @@ private:
     std::uint32_t              switchesTaken = 0;    // audio thread: popped, not yet applied
     struct BeatClock {
         double       beat          = 0.0;   // at the current block's first frame
-        double       tempoBpm      = 120.0; // this block's tempo
+        double       tempoBpm      = 120.0; // this block's tempo, in quarter notes a minute
         double       beatsPerFrame = 0.0;
+        double       beatBeats     = 1.0;   // the rack's beat, in quarter notes (6/8: 1.5)
         int          numerator     = 4;
         int          denominator   = 4;
         double       barAnchorBeat = 0.0;   // bars count from here (moves when the signature changes)

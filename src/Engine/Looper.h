@@ -123,7 +123,10 @@ struct LooperRuntime {
 // bar or beat as the looper starts; plays into nothing yet (the caller sets
 // the targets, id and name).
 // With `cleanup`, fat fingers' slips are left out.
-Sequence loopToSequence(const LooperRuntime::Snapshot& loop, double quantize, bool atBar, bool cleanup = true);
+// `numerator`/`denominator`: the rack's meter, whose beat the sequence's rate
+// counts units per (Core/Meter.h).
+Sequence loopToSequence(const LooperRuntime::Snapshot& loop, double quantize, bool atBar, bool cleanup = true,
+                        int numerator = 4, int denominator = 4);
 
 struct CompiledLooper {
     MidiSourceHandle               source = kInvalidMidiSource;   // its own, in the sequences' range

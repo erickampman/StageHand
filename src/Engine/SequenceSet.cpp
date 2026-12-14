@@ -59,7 +59,7 @@ double blockEnd(const SequenceSet::Block& b) noexcept {
 double boundary(LaunchQuantize quantize, const SequenceSet::Block& b) noexcept {
     switch (quantize) {
         case LaunchQuantize::Immediate: return b.beat;
-        case LaunchQuantize::Beat:      return std::ceil(b.beat - kEps);
+        case LaunchQuantize::Beat:      return b.nextBeat();
         case LaunchQuantize::Bar:
             return b.beat - b.barStartBeats < kEps ? b.barStartBeats : b.barStartBeats + b.barBeats;
     }
@@ -174,14 +174,15 @@ AuditionMessages auditionMessages(const Sequence& sequence, const SequenceNote& 
 }
 
 CompiledSequence CompiledSequence::compile(const Sequence& sequence, MidiSourceHandle source,
-                                           std::shared_ptr<SequenceRuntime> runtime) {
+                                           std::shared_ptr<SequenceRuntime> runtime, double beatQuarters) {
     CompiledSequence c;
     c.source          = source;
     c.runtime         = std::move(runtime);
     c.protocol        = sequence.protocol;
     c.channel         = static_cast<std::uint8_t>(sequence.channel & 0x0F);
     c.group           = static_cast<std::uint8_t>(sequence.group & 0x0F);
-    c.unitsPerBeat    = sequence.rate.unitsPerBeat() > 0.0 ? sequence.rate.unitsPerBeat() : 4.0;
+    const double perBeat = sequence.rate.unitsPerBeat() > 0.0 ? sequence.rate.unitsPerBeat() : 4.0;
+    c.unitsPerBeat    = perBeat / (beatQuarters > 0.0 ? beatQuarters : 1.0);   // per the rack's beat, to per quarter
     c.length          = std::max<std::uint32_t>(sequence.length, 1);
     c.launch          = sequence.launch;
     c.repeat          = sequence.repeat;
@@ -289,6 +290,11 @@ SequenceSet::Block SequenceSet::Block::from(std::uint32_t frame) const noexcept 
     b.frames = frames - frame;
     while (barBeats > 0.0 && b.beat - b.barStartBeats >= barBeats - kEps) b.barStartBeats += barBeats;
     return b;
+}
+
+double SequenceSet::Block::nextBeat() const noexcept {
+    if (beatBeats <= 0.0) return std::ceil(beat - kEps);
+    return barStartBeats + std::ceil((beat - barStartBeats) / beatBeats - kEps) * beatBeats;
 }
 
 void SequenceSet::command(MidiSourceHandle source, SequenceCommand command, const Block& b) noexcept {

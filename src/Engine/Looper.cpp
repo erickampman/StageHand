@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
+#include "uw/base/TimeInfo.h"
 #include "uw/ump/Ump.h"
 #include "Core/UwNames.h"
 #include "Engine/SequenceSet.h"
@@ -33,18 +35,18 @@ double endOf(const SequenceSet::Block& b) noexcept {
 
 // The next beat or bar line at or after the block's position.
 double nextLine(const CompiledLooper& l, const SequenceSet::Block& b) noexcept {
-    if (!l.atBar) return std::ceil(b.beat - 1e-6);
+    if (!l.atBar) return b.nextBeat();
     return b.beat - b.barStartBeats < 1e-6 ? b.barStartBeats : b.barStartBeats + b.barBeats;
 }
 
 // One unit of the loop's grid: a bar or a beat.
 double unitOf(const CompiledLooper& l, const SequenceSet::Block& b) noexcept {
-    return l.atBar && b.barBeats > 0.0 ? b.barBeats : 1.0;
+    return l.atBar && b.barBeats > 0.0 ? b.barBeats : b.beatBeats;
 }
 
 // A fixed length, in beats: its bars are the time signature's, whatever the grid.
 double fixedBeats(const CompiledLooper& l, const SequenceSet::Block& b) noexcept {
-    return l.fixedLength * (l.fixedInBars && b.barBeats > 0.0 ? b.barBeats : 1.0);
+    return l.fixedLength * (l.fixedInBars && b.barBeats > 0.0 ? b.barBeats : b.beatBeats);
 }
 
 void put(SequenceEvent* out, std::size_t capacity, std::size_t& count, std::uint32_t offset, std::uint8_t order,
@@ -196,7 +198,8 @@ bool LooperRuntime::takeSnapshot(Snapshot& out) {
     return true;
 }
 
-Sequence loopToSequence(const LooperRuntime::Snapshot& loop, double quantize, bool atBar, bool cleanup) {
+Sequence loopToSequence(const LooperRuntime::Snapshot& loop, double quantize, bool atBar, bool cleanup,
+                        int numerator, int denominator) {
     Sequence seq;
     seq.repeat = true;
     seq.launch = atBar ? LaunchQuantize::Bar : LaunchQuantize::Beat;
@@ -210,8 +213,19 @@ Sequence loopToSequence(const LooperRuntime::Snapshot& loop, double quantize, bo
         num = static_cast<std::uint16_t>(std::clamp(std::lround(1.0 / quantize), 1L, 64L));
     }
     while (num > 1 && loop.length * num / den > 4096.0) num /= 2;
-    seq.rate               = SequenceRate{num, den};
-    const double unitsPerBeat = static_cast<double>(num) / den;
+    // That's units per quarter note; the rate counts them per the rack's beat,
+    // a ratio of (notes * 4) / denominator quarters (6/8: 12/8), 1-64 a side.
+    const uw::MetronomePulse pulse = uw::metronomePulse(numerator, denominator, false);
+    long rateNum = static_cast<long>(num) * std::lround(pulse.beats * std::max(denominator, 1));
+    long rateDen = static_cast<long>(den) * std::max(denominator, 1);
+    for (long g = std::gcd(rateNum, rateDen); g > 1; g = std::gcd(rateNum, rateDen)) {
+        rateNum /= g;
+        rateDen /= g;
+    }
+    while (rateNum > 64) rateNum = (rateNum + 1) / 2;   // coarser, as for the 4096 units
+    rateDen = std::min(rateDen, 64L);
+    seq.rate = SequenceRate{static_cast<std::uint16_t>(std::max(rateNum, 1L)), static_cast<std::uint16_t>(rateDen)};
+    const double unitsPerBeat = seq.rate.unitsPerBeat() / pulse.beats;   // per quarter, as the loop counts
     seq.length = static_cast<std::uint32_t>(std::clamp(std::lround(loop.length * unitsPerBeat), 1L, 4096L));
 
     if (!loop.notes.empty()) {

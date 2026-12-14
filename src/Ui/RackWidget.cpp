@@ -14,6 +14,7 @@
 
 #include "uw/base/Clock.h"
 #include "uw/ump/Ump.h"
+#include "Core/Meter.h"
 #include "Core/UwNames.h"
 #include "Session/RackFile.h"
 #include "Session/SetFile.h"
@@ -1724,7 +1725,10 @@ void RackWidget::drawLooperRow(const LooperRowModel& l, float y) {
     scissor(nameX, y, textW, kSeqRowH);
     label(nameX, y + 15.0f, l.name + (l.current ? "   (looper switch)" : ""), 14.0f, kText);
     std::string detail = state;
-    if (l.lengthBeats > 0.0) detail += ", " + beatsText(l.lengthBeats);
+    if (l.lengthBeats > 0.0) {   // the rack's beats (6/8: dotted quarters); the loop counts quarters
+        const auto& t = controller.view().transport;
+        detail += ", " + beatsText(l.lengthBeats / beatQuarters(t.numerator, t.denominator));
+    }
     if (l.passes > 1) detail += ", " + std::to_string(l.passes - 1) + (l.passes == 2 ? " overdub" : " overdubs");
     detail += "   " + l.inputLabel + " >";
     if (l.targetNames.empty()) detail += " no rows: click to choose";
@@ -1791,7 +1795,7 @@ void RackWidget::drawLooperRow(const LooperRowModel& l, float y) {
         m.w     = 220.0f;
         m.title = "Quantize what it records to";
         for (const auto& [beats, text] : {std::pair{0.0, "Off (as played)"}, {0.125, "1/32"}, {0.25, "1/16"},
-                                         {0.5, "1/8"}, {1.0, "1/4 (a beat)"}, {2.0, "1/2"}})
+                                         {0.5, "1/8"}, {1.0, "1/4"}, {2.0, "1/2"}})
             m.items.push_back(MenuItem{text, [this, id, b = beats] { controller.setLooperQuantize(id, b); }, current == beats});
         openMenu(std::move(m));
     });
