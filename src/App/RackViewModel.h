@@ -97,6 +97,7 @@ struct BusModel {
     float                                         returnDb    = 0.0f;
     bool                                          muted       = false;
     std::uint32_t                                 firstOutput = 0;
+    bool                                          preFader    = false;   // its sends taken before the rows' faders
     float                                         meterDb[2]    = {-60.0f, -60.0f};   // the return's, with ballistics
     float                                         peakHoldDb[2] = {-60.0f, -60.0f};
     int                                           loadPercent   = 0;   // its effects', as a row's

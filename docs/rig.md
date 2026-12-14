@@ -108,7 +108,7 @@ effects' saved state (`state/A1.bin` is bus A's first effect).
                      "path": "/usr/lib/clap/DragonflyHallReverb.clap",
                      "state": "state/A1.bin" }, null ] },
     { "name": "B", "returnDb": 0.0, "muted": false, "output": 1,
-      "effects": [ null, null ] }
+      "effects": [ null, null ], "preFader": true }
   ]
 }
 ```
@@ -229,7 +229,7 @@ the output itself: loading one gives the rig its output if the rig has none
 saved. Loading another rig moves the click to its output. Tests:
 `testClickRouting` (controller), the rig file tests.
 
-## Pre-fader buses (proposed 2026-12-14)
+## Pre-fader buses (built 2026-12-14)
 
 A bus can take its sends **before** the rows' faders. Asked for so a bus's
 level doesn't follow fader moves: a reverb that stays as a pad's dry level is
@@ -262,13 +262,14 @@ shouldn't change how much reverb there is.
 
 ### Engine
 
-- Mute is today folded into the slot's `targetGain` (0 when muted). The
-  pre-fader tap needs mute alone, so `SlotRuntime` gains a ramped mute gain
-  (1 or 0, ramped as gain is), and `targetGain` becomes the fader alone; the
-  dry path uses fader × mute, so nothing heard changes. Suspension still waits
-  for both to settle at 0 (`muteApplied` and the mute ramp at 0).
-- `BusConfig` gains `preFader`. In the send loop, a pre-fader bus multiplies
-  the send by the mute ramp instead of the combined gain.
+- Mute stays folded into the slot's `targetGain` (0 when muted; the Session
+  sets `muted` with it). Each send gets a ramp of its own for where it's
+  taken, `SlotRuntime::tap[bus]`: post-fader it heads for the gain's target
+  (so it matches the gain ramp), pre-fader for 1, or 0 while `muted`. A send
+  is its level times its tap. A bus switched between the two ramps from one
+  tap to the other, so it doesn't step.
+- `BusConfig` gains `preFader`; switching it is structural (a graph commit,
+  `Session::setBusPreFader`), as a bus's output is.
 - A row draining at a song switch (`config.draining`) keeps feeding both
   kinds of bus at its own levels while it rings out, as now.
 
@@ -276,9 +277,11 @@ shouldn't change how much reverb there is.
 
 - rig.json: a bus gains `"preFader": true` (absent: false). Additive; the
   version stays 1.
-- The bus strip gets a **Pre / Post** toggle beside its M: "Post" dim (the
-  default), "Pre" lit. Each row's send box for a pre-fader bus shows a small
-  "pre" mark, so it's clear from the row why the fader doesn't move the
+- The bus strip gets a **Post / Pre** toggle beside its M, in the column of
+  the rows' send boxes: "Post" dim (the default), "Pre" lit. The return's
+  Control Links button moved to the strip's right end (where a row has its
+  red X) to make room. Each row's send box for a pre-fader bus shows "pre"
+  under its level, so it's clear from the row why the fader doesn't move the
   send.
 - `Session::setBusPreFader`, the controller's intent, `RigModel`'s bus gains
   `preFader`. Ctrl-S saves the rig.
@@ -286,8 +289,9 @@ shouldn't change how much reverb there is.
 ### Tests
 
 The engine (`testBuses`): a pre-fader bus is fed at the send level with the
-fader at -inf; a muted row feeds neither kind; toggling ramps without a step;
-a post-fader bus is unchanged. The rig file round-trips `preFader`.
+fader down; the fader moves only the dry; a muted row sends nothing; going
+back to post-fader ramps without a step. The rig file round-trips `preFader`;
+`testRig` (Session) and `testRigControls` (controller) set it.
 
 ## Audio effects on a row (proposed 2026-12-14)
 
@@ -367,8 +371,8 @@ structural. Editors as `"<slot>/<effect>"`, titled as MIDI effects' are.
 
 ### Milestones (proposed)
 
-1. **Pre-fader buses:** the mute ramp split from the gain, `preFader`, the
-   toggle, the rig file. Small and independent; first.
+1. **Pre-fader buses** (built 2026-12-14): a tap ramp per send,
+   `preFader`, the toggle, the rig file.
 2. **Row effects, engine:** the chain, channels, bypass, quiet detection
    after it, lifetime. Tests with `FakeEffect`: two in series, mono into
    stereo, bypass, a muted row ringing out through a delay before suspending,

@@ -1310,6 +1310,10 @@ void RackController::setBusOutput(std::size_t bus, std::uint32_t firstOutput) {
     if (session.setBusOutput(bus, firstOutput)) model.rig.buses[bus].firstOutput = firstOutput;
 }
 
+void RackController::setBusPreFader(std::size_t bus, bool preFader) {
+    if (session.setBusPreFader(bus, preFader)) model.rig.buses[bus].preFader = preFader;
+}
+
 void RackController::setMasterDb(float db) {
     if (!session.hasRig()) return;
     session.setMasterDb(db);
@@ -1355,6 +1359,7 @@ void RackController::buildRig(double now, double dt) {
         bus.returnDb        = saved.returnDb;
         bus.muted           = saved.muted;
         bus.firstOutput     = saved.firstOutput;
+        bus.preFader        = saved.preFader;
         for (std::size_t e = 0; e < RigBus::kEffects; ++e) {
             BusEffectModel&                     effect = bus.effects[e];
             const Session::LoadedRig::Effect&   loaded = rig.effects[b][e];

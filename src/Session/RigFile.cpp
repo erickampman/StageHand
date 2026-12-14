@@ -90,6 +90,7 @@ RackFileResult loadRig(const std::string& bundlePath, Rig& rig) {
                 if (!j.is_object()) fail("each bus is an object");
                 bus.returnDb = j.value("returnDb", 0.0f);
                 bus.muted    = j.value("muted", false);
+                bus.preFader = j.value("preFader", false);
                 const int output = j.value("output", 1);
                 if (output < 1) fail("a bus's output must be 1 or more");
                 bus.firstOutput = static_cast<std::uint32_t>(output - 1);
@@ -161,6 +162,7 @@ RackFileResult saveRig(const std::string& bundlePath, const Rig& rig) {
             j["returnDb"] = bus.returnDb;
             j["muted"]    = bus.muted;
             j["output"]   = bus.firstOutput + 1;
+            if (bus.preFader) j["preFader"] = true;   // absent: post-fader
             Json effects  = Json::array();
             for (std::size_t e = 0; e < RigBus::kEffects; ++e) {
                 if (!bus.effects[e]) {

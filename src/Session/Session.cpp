@@ -474,6 +474,14 @@ bool Session::setBusEffect(std::size_t bus, std::size_t slot, const PluginDescri
     return true;
 }
 
+bool Session::setBusPreFader(std::size_t bus, bool preFader) {
+    if (!rigLoaded || bus >= kRigBuses) return false;
+    if (rigState.saved.buses[bus].preFader == preFader) return true;
+    rigState.saved.buses[bus].preFader = preFader;
+    graphDirty = rigDirty = true;   // the rows' sends ramp to the new tap
+    return true;
+}
+
 bool Session::setBusOutput(std::size_t bus, std::uint32_t firstOutput) {
     if (!rigLoaded || bus >= kRigBuses) return false;
     rigState.saved.buses[bus].firstOutput = firstOutput;
@@ -1260,6 +1268,7 @@ std::unique_ptr<EngineGraph> Session::buildGraph() const {
             for (std::size_t e = 0; e < RigBus::kEffects; ++e) bus.effects[e] = rigState.effects[b][e].plugin;
             bus.runtime     = rigState.returns[b];
             bus.firstOutput = rigState.saved.buses[b].firstOutput;
+            bus.preFader    = rigState.saved.buses[b].preFader;
             buses.push_back(std::move(bus));
         }
     return std::make_unique<EngineGraph>(std::move(configs), std::move(buses));

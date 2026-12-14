@@ -1454,11 +1454,13 @@ void testRigControls() {
     controller.setReturnDb(0, -3.0f);
     controller.setBusMuted(1, true);
     controller.setBusOutput(1, 2);
+    controller.setBusPreFader(0, true);
     controller.setMasterDb(-1.5f);
     CHECK(view.rig.buses[0].returnDb == -3.0f && view.rig.buses[1].muted && view.rig.buses[1].firstOutput == 2 &&
-          view.rig.masterDb == -1.5f);
+          view.rig.buses[0].preFader && !view.rig.buses[1].preFader && view.rig.masterDb == -1.5f);
     controller.tick(1.0);
-    CHECK(view.rig.modified && view.rig.buses[0].returnDb == -3.0f && view.rig.masterDb == -1.5f);
+    CHECK(view.rig.modified && view.rig.buses[0].returnDb == -3.0f && view.rig.masterDb == -1.5f &&
+          view.rig.buses[0].preFader && rig.session->rig().saved.buses[0].preFader);
 
     // Choosing effects: one that loads, one that doesn't (a notice; unchanged).
     const PluginDescriptor bass = installedPlugin("bass", "/clap/Bass.clap");

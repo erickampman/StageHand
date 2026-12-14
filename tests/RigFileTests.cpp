@@ -56,6 +56,7 @@ void testRoundTrip(const fs::path& dir) {
     rig.buses[1].effects[1]   = effect("delay", "delay-state");   // the first slot empty
     rig.buses[1].muted        = true;
     rig.buses[1].firstOutput  = 2;
+    rig.buses[1].preFader     = true;   // its sends before the rows' faders
     SequenceTrigger looper;   // the looper switch (docs/looper.md)
     looper.source  = MidiSourceRef{MidiSourceRef::Kind::Device, "FCB1010:FCB1010 MIDI 1"};
     looper.control = SequenceTrigger::Control::Controller;

@@ -152,16 +152,18 @@ A row can run note effects (CLAP plugins that change MIDI, such as Retune) in fr
 ## Levels and Outputs {#levels}
 - **The fader** moves with your drag, not to where you click. **Shift** is finer, **double-click** returns to 0 dB, and the wheel moves half a dB. It stops at 0 dB on the way past.
 - **M** mutes the row: its notes are released, new notes don't reach it, and once it's quiet the plugin rests, costing no DSP. A muted row is dimmed, except its M.
-- **The sends, A and B,** feed the rig's buses, after the fader. Drag up or down, use the wheel, or double-click to turn one on (0 dB) or off.
+- **The sends, A and B,** feed the rig's buses, after the fader (before it, for a bus set to **Pre**: the send then shows "pre"). Drag up or down, use the wheel, or double-click to turn one on (0 dB) or off.
 - **The clip light** latches red when the row's output clips. Click it to clear.
 - **The output pair** ("out 1-2") is a menu when there are more than two outputs.
 :::
 
 ::: {.callout .callout-note .card}
 ## The Rig's Buses {#buses}
-The rig has **two effect buses**, A and B, between the rows and the dock. Each has two effect slots in series (a reverb, then an EQ, say), **M**, a return fader with its meter, and its output pair. Either slot can be empty, and passes the audio on.
+The rig has **two effect buses**, A and B, between the rows and the dock. Each has two effect slots in series (a reverb, then an EQ, say), **M**, **Post / Pre**, a return fader with its meter, its output pair, and its Control Links. Either slot can be empty, and passes the audio on.
 - Choose an effect from a slot's menu; **Edit** opens its window, and the MIDI plug beside it its [Control Links](#control-links).
 - Rows feed a bus with their **send** of that letter.
+- **Post / Pre**, under the rows' sends: where the rows' sends to this bus are taken. **Post** (the default): after each row's fader, so pulling a fader down pulls its send down too. **Pre**: before the fader, so the fader sets only the dry sound (fade a pad's dry sound out and leave its reverb). Either way, a muted row sends nothing.
+- The return's Control Links button is at the strip's right end; the return fader takes a right-click too.
 - The **master** fader, in the status bar, sets the level of everything on the main outputs. Double-click it, or a return fader, for 0 dB.
 
 The rig is the same in every song of a set, so a song switch never reloads its effects. Each set keeps its own rig inside it; a new set starts with a copy of the rig in use.

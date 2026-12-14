@@ -80,7 +80,8 @@ inline constexpr std::size_t kBusCount = 2;
 // shared_ptr and released only on the main thread.
 struct SlotRuntime {
     explicit SlotRuntime(float initialGain = 1.0f, bool initiallyMuted = false) noexcept
-        : targetGain(initialGain), muted(initiallyMuted), gain(initialGain) {}
+        : targetGain(initialGain), muted(initiallyMuted), gain(initialGain),
+          tap{GainRamp(initialGain), GainRamp(initialGain)} {}
 
     // Main thread writes, audio thread reads. Linear; 0 when muted. The audio
     // thread ramps to each new value over Engine::kGainRampSeconds.
@@ -93,7 +94,8 @@ struct SlotRuntime {
     // resumes it at the next block. Set targetGain to 0 with it.
     std::atomic<bool>  muted;
     // Main thread writes, audio thread reads: how much of the slot's output
-    // (after its gain and mute) goes to each effect bus. Linear; 0 = off.
+    // goes to each effect bus. Linear; 0 = off. Taken after the gain and mute,
+    // or, for a pre-fader bus (BusConfig::preFader), after mute alone.
     std::atomic<float> targetSend[kBusCount] = {};
 
     LevelMeter meter;                            // post-gain; audio writes, main takes
@@ -103,6 +105,10 @@ struct SlotRuntime {
     // --- audio thread only: the ramps ---
     GainRamp gain;
     GainRamp send[kBusCount] = {GainRamp(0.0f), GainRamp(0.0f)};
+    // Where each send is taken: the gain (post-fader) or mute alone (pre-fader,
+    // 1 or 0). A ramp of its own, so a bus switched between the two doesn't
+    // step; post-fader it follows the same targets as `gain`, so it matches it.
+    GainRamp tap[kBusCount];
     // Control links' levels (docs/controls.md), in dB, after the gain (a bus's:
     // its return) and after each send level. 0 dB until a link moves them.
     double linkGainDb              = 0.0;

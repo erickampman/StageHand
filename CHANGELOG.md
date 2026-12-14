@@ -5,6 +5,13 @@ All notable changes to StageHand. Versions follow the git tags; the format is
 
 ## [Unreleased]
 
+### Added
+
+- Pre-fader buses: **Post / Pre** on each bus strip, under the rows' sends. A Pre bus takes the
+  rows' sends before their faders (a muted row still sends nothing), so a fader sets only the
+  dry sound. A row's send to a Pre bus shows "pre". Saved in the rig (`"preFader"`); switching
+  ramps, with no click. The return's Control Links button moved to the bus strip's right end.
+
 ### Changed
 
 - The tempo counts the beat the click counts: in 6/8, 9/8 and 12/8 a dotted quarter, so 6/8 at

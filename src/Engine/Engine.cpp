@@ -1395,8 +1395,17 @@ void Engine::runSlots(const AudioCallbackContext& ctx) noexcept {
                                                  gains, constant));
                 }
 
-                // Sends, after the fader: the slot's gain times each send level.
+                // Sends: each send level times where the bus takes it (its tap):
+                // after the fader (the slot's gain), or, for a pre-fader bus,
+                // after mute alone (docs/rig.md, "Pre-fader buses"). The tap
+                // ramps on its own, so switching a bus doesn't step.
+                const float muteTarget = runtime.muted.load(std::memory_order_relaxed) ? 0.0f : 1.0f;
                 for (std::size_t b = 0; b < currentGraph->busStates.size(); ++b) {
+                    float*       tapBuffer  = currentGraph->tapRamp.data();
+                    float        tapLevel   = 0.0f;
+                    const float* taps       = advanceGain(runtime.tap[b],
+                                                          currentGraph->busConfigs[b].preFader ? muteTarget : target,
+                                                          chunk, rate, tapBuffer, tapLevel);
                     float*       sendBuffer = currentGraph->sendRamp.data();
                     float        sendLevel  = 0.0f;
                     const float  sendTarget = runtime.targetSend[b].load(std::memory_order_relaxed) *
@@ -1404,10 +1413,10 @@ void Engine::runSlots(const AudioCallbackContext& ctx) noexcept {
                     const float* sends      = advanceGain(runtime.send[b], sendTarget, chunk, rate, sendBuffer, sendLevel);
                     if (sends == nullptr && sendLevel == 0.0f) continue;   // off
                     const float* combined   = nullptr;
-                    float        level      = sendLevel * constant;
-                    if (sends != nullptr || gains != nullptr) {
+                    float        level      = sendLevel * tapLevel;
+                    if (sends != nullptr || taps != nullptr) {
                         for (std::uint32_t f = 0; f < chunk; ++f)
-                            sendBuffer[f] = (sends != nullptr ? sends[f] : sendLevel) * (gains != nullptr ? gains[f] : constant);
+                            sendBuffer[f] = (sends != nullptr ? sends[f] : sendLevel) * (taps != nullptr ? taps[f] : tapLevel);
                         combined = sendBuffer;
                     } else if (level == 0.0f) {
                         continue;   // a muted slot sends nothing

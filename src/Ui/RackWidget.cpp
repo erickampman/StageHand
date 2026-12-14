@@ -1305,13 +1305,21 @@ void RackWidget::dbFader(float x0, float x1, float cy, float db, bool dim, float
 }
 
 // "A -12" lit, or "A off" dim. Below kMinDb a send is off; from off, a drag or
-// notch up starts it at kMinDb.
+// notch up starts it at kMinDb. To a pre-fader bus, "pre" under it: the
+// row's fader doesn't move this send.
 void RackWidget::sendBox(const RowModel& row, std::size_t bus, float x, float y) {
     const std::optional<float>& db   = row.sendDb[bus];
     char                        text[24];
     if (db) std::snprintf(text, sizeof text, "%c %.0f", 'A' + static_cast<int>(bus), static_cast<double>(*db));
     else std::snprintf(text, sizeof text, "%c off", 'A' + static_cast<int>(bus));
-    button(x, y, kSendW, 24.0f, text, db.has_value(), true, kAccent);
+    if (controller.view().rig.buses[bus].preFader) {
+        buttonFace(x, y, kSendW, 24.0f, db.has_value(), kAccent);
+        const UiColor ink = db ? kBarBg : kText;
+        label(x + kSendW / 2, y + 9.0f, text, 12.0f, ink, ALIGN_CENTER | ALIGN_MIDDLE);
+        label(x + kSendW / 2, y + 19.0f, "pre", 9.0f, db ? kBarBg : kDim, ALIGN_CENTER | ALIGN_MIDDLE);
+    } else {
+        button(x, y, kSendW, 24.0f, text, db.has_value(), true, kAccent);
+    }
     auto current = [this, id = row.id, bus]() -> std::optional<std::optional<float>> {
         const RowModel* now = rowById(id);
         if (now == nullptr) return std::nullopt;
@@ -1401,11 +1409,17 @@ void RackWidget::drawBusStrip(const BusModel& bus, std::size_t index, float y) {
     region(ox, y + 8.0f, 30.0f, 24.0f, [this, index](const Press&) {
         controller.setBusMuted(index, !controller.view().rig.buses[index].muted);
     });
-    // The return's Control Links, where a row has its sends; the fader's right-click too.
+    // Where the rows' sends to it are taken, under their send boxes: after
+    // their faders (Post, the default) or before them, still after mute (Pre).
+    button(ox + 38.0f, y + 8.0f, kSendW, 24.0f, bus.preFader ? "Pre" : "Post", bus.preFader, true, kAccent);
+    region(ox + 38.0f, y + 8.0f, kSendW, 24.0f, [this, index](const Press&) {
+        controller.setBusPreFader(index, !controller.view().rig.buses[index].preFader);
+    });
+    // The return's Control Links, where a row has its red X; the fader's right-click too.
     LinkPlace returnPlace;
     returnPlace.kind = LinkPlace::Kind::Return;
     returnPlace.bus  = static_cast<int>(index);
-    linkButton(returnPlace, ox + 38.0f, y + 8.0f, 30.0f, 24.0f);
+    linkButton(returnPlace, outputX() + outputW() - kPad - 30.0f, y + (kBusH - 24.0f) / 2, 30.0f, 24.0f);
     const float x0 = faderX0(), x1 = faderX1();
     dbFader(x0, x1, y + 18.0f, bus.returnDb, bus.muted, 20.0f, "\x01bus" + std::to_string(index),
             [this, index]() -> std::optional<float> { return controller.view().rig.buses[index].returnDb; },

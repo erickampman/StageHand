@@ -769,6 +769,41 @@ void testBuses() {
     out = settle(*engine);
     CHECK(mono->lastInputChannels == 1 && std::fabs(out[0][63] - 2.0f) < 1e-5f && std::fabs(out[1][63] - 2.0f) < 1e-5f);
 
+    // A pre-fader bus (docs/rig.md, "Pre-fader buses"): the send is taken
+    // before the fader, still after mute.
+    BusConfig pre = bus(doubler, nullptr);
+    pre.preFader  = true;
+    slot.runtime->targetSend[0].store(0.5f);
+    slot.runtime->targetGain.store(0.0f);   // the fader down, not muted: 0 dry + 0.5 * 2
+    engine->commit(std::make_unique<EngineGraph>(std::vector<SlotConfig>{slot}, std::vector<BusConfig>{pre}));
+    out = settle(*engine);
+    CHECK(std::fabs(out[0][63] - 1.0f) < 1e-5f && std::fabs(out[1][63] - 1.0f) < 1e-5f);
+    slot.runtime->targetGain.store(0.25f);   // the fader moves the dry only: 0.25 + 1
+    out = settle(*engine);
+    CHECK(std::fabs(out[0][63] - 1.25f) < 1e-5f);
+    slot.runtime->targetGain.store(0.0f);   // muted (as the Session mutes): nothing sent either
+    slot.runtime->muted.store(true);
+    out = settle(*engine);
+    CHECK(out[0][63] == 0.0f && out[1][63] == 0.0f);
+    slot.runtime->muted.store(false);
+    slot.runtime->targetGain.store(0.25f);
+    out = settle(*engine);
+    CHECK(std::fabs(out[0][63] - 1.25f) < 1e-5f);
+
+    // Back to post-fader: the send ramps to 0.25 * 0.5 * 2, without a step.
+    engine->commit(std::make_unique<EngineGraph>(std::vector<SlotConfig>{slot},
+                                                 std::vector<BusConfig>{bus(doubler, nullptr)}));
+    float previous = out[0][63], biggestStep = 0.0f;
+    for (int i = 0; i < 32; ++i) {
+        Block block(64, 48000.0, T);
+        engine->process(block.ctx);
+        for (float sample : block.samples[0]) {
+            biggestStep = std::max(biggestStep, std::fabs(sample - previous));
+            previous    = sample;
+        }
+    }
+    CHECK(biggestStep < 0.01f && std::fabs(previous - 0.5f) < 1e-5f);
+
     engine->commit(nullptr);
     settle(*engine);
     engine->collect();

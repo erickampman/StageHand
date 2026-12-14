@@ -172,6 +172,7 @@ public:
     void setReturnDb(std::size_t bus, float db);
     void setBusMuted(std::size_t bus, bool muted);
     void setBusOutput(std::size_t bus, std::uint32_t firstOutput);
+    void setBusPreFader(std::size_t bus, bool preFader);
     void setMasterDb(float db);
     // `plugin` null empties the slot; its editor closes first. A notice if the
     // plugin can't be loaded (the slot keeps what it had).

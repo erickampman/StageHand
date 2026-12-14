@@ -631,6 +631,11 @@ void testRig() {
     // Rig edits: live ones mark the rig modified; structural ones wait for flush().
     CHECK(session.setBusMuted(1, true) && session.rigModified() && session.rig().returns[1]->targetGain.load() == 0.0f);
     session.markRigSaved();
+    CHECK(session.setBusPreFader(0, true) && session.rigModified() && session.flushPending() &&
+          session.rig().saved.buses[0].preFader);
+    session.flush();
+    session.markRigSaved();
+    CHECK(session.setBusPreFader(0, true) && !session.rigModified());   // unchanged: nothing to save
     session.setMasterDb(-3.0f);
     CHECK(session.rigModified() && session.rig().saved.masterDb == -3.0f);
     std::string problem;

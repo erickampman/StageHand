@@ -74,6 +74,9 @@ struct BusConfig {
     // = the graph creates one at unity.
     std::shared_ptr<SlotRuntime>  runtime;
     std::uint32_t                 firstOutput = 0;   // the return's first backend output
+    // Sends taken before the rows' faders (still after mute): docs/rig.md,
+    // "Pre-fader buses".
+    bool                          preFader    = false;
 };
 
 // An immutable description of what the engine runs, plus the scratch memory the
@@ -168,6 +171,7 @@ private:
     std::vector<BusState>   busStates;
     std::vector<float>      gainRamp;            // kMaxPluginBlockFrames per-sample gains
     std::vector<float>      sendRamp;            // the same, for a send (times the slot's gain)
+    std::vector<float>      tapRamp;             // the same, for where a send is taken
     std::uint64_t           sequence = 0;        // set by Engine::commit()
 };
 

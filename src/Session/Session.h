@@ -204,6 +204,9 @@ public:
     bool              setBusEffect(std::size_t bus, std::size_t slot, const PluginDescriptor* plugin,
                                    std::string& problem);
     bool              setBusOutput(std::size_t bus, std::uint32_t firstOutput);
+    // Sends to `bus` taken before the rows' faders, still after mute
+    // (docs/rig.md, "Pre-fader buses").
+    bool              setBusPreFader(std::size_t bus, bool preFader);
 
     // The rack's transport: applied to the engine at once (it's read per block)
     // and saved with the rack. setTempo clamps; setTimeSignature returns false

@@ -19,7 +19,8 @@ int mainAudioInput(const PortLayout& layout) noexcept {
 EngineGraph::EngineGraph(std::vector<SlotConfig> slotConfigs, std::vector<BusConfig> buses,
                          std::uint32_t maxEventsPerSlotBlock)
     : configs(std::move(slotConfigs)), states(configs.size()), busConfigs(std::move(buses)),
-      gainRamp(kMaxPluginBlockFrames), sendRamp(kMaxPluginBlockFrames) {
+      gainRamp(kMaxPluginBlockFrames), sendRamp(kMaxPluginBlockFrames),
+      tapRamp(kMaxPluginBlockFrames) {
     if (busConfigs.size() > kBusCount) busConfigs.resize(kBusCount);
     busStates.resize(busConfigs.size());
     for (std::size_t b = 0; b < busConfigs.size(); ++b) {

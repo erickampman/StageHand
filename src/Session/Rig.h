@@ -35,6 +35,7 @@ struct RigBus {
     float         returnDb    = 0.0f;
     bool          muted       = false;
     std::uint32_t firstOutput = 0;   // 0-based here, 1-based in the file
+    bool          preFader    = false;   // sends taken before the rows' faders (still after mute)
 
     bool operator==(const RigBus&) const = default;
 };
