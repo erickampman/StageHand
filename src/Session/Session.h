@@ -140,15 +140,21 @@ public:
         MidiSourceHandle              source = kInvalidMidiSource;   // resolved saved.source
         std::string                   sourceProblem;                 // why it didn't resolve, if it didn't
         std::string                   loadProblem;                   // placeholder: why the plugin didn't load
-        // One per saved.midiEffects, in order (docs/midi-effects.md). One
-        // whose plugin is null didn't load (or its row's plugin didn't): it's
-        // kept and saved back unchanged, and the MIDI passes it by.
-        struct MidiEffect {
+        // One per saved.midiEffects (docs/midi-effects.md) and one per
+        // saved.audioEffects, in order. One whose plugin is null didn't load
+        // (or its row's plugin didn't): it's kept and saved back unchanged,
+        // and the MIDI (or audio) passes it by.
+        struct Effect {
             std::shared_ptr<HostedPlugin> plugin;
             std::string                   loadProblem;
         };
-        std::vector<MidiEffect>       midiEffects;
+        using MidiEffect = Effect;
+        std::vector<Effect>           midiEffects;
+        std::vector<Effect>           audioEffects;
     };
+    // Which of a row's effect chains: MIDI effects before its plugin, audio
+    // effects after it.
+    enum class EffectSide { Midi, Audio };
     const std::vector<Slot>& slots() const noexcept { return loaded; }
     const Slot*              slot(const std::string& id) const noexcept;
     const std::string&       rackName() const noexcept { return name; }
@@ -239,11 +245,40 @@ public:
     // `problem` set (also for a placeholder row). Remove: close its editor first.
     // Move: `by` places earlier (< 0) or later (> 0), clamped. Each returns
     // false for an unknown row or effect.
+    // Audio effects (docs/rig.md, "Audio effects on a row") the same way: an
+    // added one needs an audio input and output. Ids are unique across a
+    // row's MIDI and audio effects.
+    std::string addEffect(EffectSide side, const std::string& id, const PluginDescriptor& plugin, std::size_t index,
+                          std::string& problem);
+    bool removeEffect(EffectSide side, const std::string& id, const std::string& effect);
+    bool moveEffect(EffectSide side, const std::string& id, const std::string& effect, int by);
+    bool setEffectBypassed(EffectSide side, const std::string& id, const std::string& effect, bool bypassed);
     std::string addMidiEffect(const std::string& id, const PluginDescriptor& plugin, std::size_t index,
-                              std::string& problem);
-    bool removeMidiEffect(const std::string& id, const std::string& effect);
-    bool moveMidiEffect(const std::string& id, const std::string& effect, int by);
-    bool setMidiEffectBypassed(const std::string& id, const std::string& effect, bool bypassed);
+                              std::string& problem) {
+        return addEffect(EffectSide::Midi, id, plugin, index, problem);
+    }
+    bool removeMidiEffect(const std::string& id, const std::string& effect) {
+        return removeEffect(EffectSide::Midi, id, effect);
+    }
+    bool moveMidiEffect(const std::string& id, const std::string& effect, int by) {
+        return moveEffect(EffectSide::Midi, id, effect, by);
+    }
+    bool setMidiEffectBypassed(const std::string& id, const std::string& effect, bool bypassed) {
+        return setEffectBypassed(EffectSide::Midi, id, effect, bypassed);
+    }
+    std::string addAudioEffect(const std::string& id, const PluginDescriptor& plugin, std::size_t index,
+                               std::string& problem) {
+        return addEffect(EffectSide::Audio, id, plugin, index, problem);
+    }
+    bool removeAudioEffect(const std::string& id, const std::string& effect) {
+        return removeEffect(EffectSide::Audio, id, effect);
+    }
+    bool moveAudioEffect(const std::string& id, const std::string& effect, int by) {
+        return moveEffect(EffectSide::Audio, id, effect, by);
+    }
+    bool setAudioEffectBypassed(const std::string& id, const std::string& effect, bool bypassed) {
+        return setEffectBypassed(EffectSide::Audio, id, effect, bypassed);
+    }
 
     // Close the slot's editor first. Its plugin is deactivated and destroyed
     // once no graph holds it (Engine::collect()). It leaves every sequence's targets.
@@ -390,7 +425,7 @@ private:
     // The saved path first (a hint), then a scan (done at most once per load).
     std::shared_ptr<HostedPlugin> createPlugin(const PluginDescriptor& wanted, std::string& problem,
                                                std::vector<PluginDescriptor>& scanned, bool& haveScan);
-    // A slot's MIDI effect: created, restored and activated at `rate`; no
+    // A slot's MIDI or audio effect: created, restored and activated at `rate`; no
     // plugin, with its loadProblem, if not. `rejectedState`: it refused its
     // saved state and starts from its defaults.
     Slot::MidiEffect createMidiEffect(const RackMidiEffect& saved, double rate,

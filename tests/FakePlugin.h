@@ -95,10 +95,10 @@ public:
     bool                   active            = false;
     bool                   loadedWhileActive = false;
     bool                   editor            = false;   // hasEditor()
+    float                  level;                       // its constant output
 
 private:
     PortLayout layout;
-    float      level;
 };
 
 // An effect: its main input times `factor` on its main output (an input
@@ -121,22 +121,32 @@ public:
     void                       deactivate() override {}
     double                     paramValue(std::uint32_t) const override { return 0.0; }
     void                       flushParams(const EventBlock&, EventSink*) override {}
-    bool                       saveState(std::vector<std::byte>&) const override { return true; }
-    bool                       loadState(const std::byte*, std::size_t) override { return true; }
-    void                       idle() override {}
+    bool saveState(std::vector<std::byte>& out) const override {
+        out = state;
+        return true;
+    }
+    bool loadState(const std::byte* data, std::size_t size) override {
+        state.assign(data, data + size);
+        return true;
+    }
+    void                       idle() override { ++idles; }
+    bool                       hasEditor() const override { return editor; }
 
     void process(const ProcessContext& ctx) noexcept override {
         ++processed;
         processing = true;
         received.insert(received.end(), ctx.eventsIn.events, ctx.eventsIn.events + ctx.eventsIn.count);
         lastInputChannels = ctx.audioIn.channelCount;
-        for (std::uint32_t c = 0; c < ctx.audioOut.channelCount; ++c)
-            for (std::uint32_t f = 0; f < ctx.frameCount; ++f) {
+        for (std::uint32_t f = 0; f < ctx.frameCount; ++f) {
+            const float first = ctx.audioIn.channelCount == 0 ? 0.0f : ctx.audioIn.channels[0][f];
+            sinceSound        = first != 0.0f ? 0 : sinceSound + 1;
+            for (std::uint32_t c = 0; c < ctx.audioOut.channelCount; ++c) {
                 const float in = ctx.audioIn.channelCount == 0
                                      ? 0.0f
                                      : ctx.audioIn.channels[std::min(c, ctx.audioIn.channelCount - 1)][f];
-                ctx.audioOut.channels[c][f] = in * factor;
+                ctx.audioOut.channels[c][f] = in != 0.0f ? in * factor : sinceSound < ringFrames ? 0.5f : 0.0f;
             }
+        }
     }
     void stopProcessing() noexcept override {
         if (processing) ++stops;
@@ -152,6 +162,13 @@ public:
     int              resets            = 0;
     bool             processing        = false;
     std::uint32_t    lastInputChannels = 0;
+    std::vector<std::byte> state;   // saveState() / loadState()
+    int              idles             = 0;
+    bool             editor            = false;   // hasEditor()
+    // A tail: after its input goes silent it outputs 0.5 for this many frames
+    // (a delay or reverb ringing out).
+    std::uint64_t    ringFrames        = 0;
+    std::uint64_t    sinceSound        = UINT64_MAX / 2;
 
 private:
     PortLayout layout;

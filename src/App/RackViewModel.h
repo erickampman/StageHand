@@ -31,17 +31,19 @@ enum class RowState {
 // Which protocol a source delivers, for the row's badge and warning.
 enum class SourceProtocol { Mixed, Midi1, Midi2 };
 
-// One of a row's MIDI effects (docs/midi-effects.md), in order.
+// One of a row's MIDI effects (docs/midi-effects.md) or audio effects
+// (docs/rig.md, "Audio effects on a row"), in order.
 struct MidiEffectModel {
     std::string id;
     std::string name;
-    std::string problem;            // why it didn't load: the row's MIDI passes it by
+    std::string problem;            // why it didn't load: the row's MIDI (or audio) passes it by
     bool        bypassed   = false;
     bool        hasEditor  = false;
     bool        editorOpen = false;
 
     bool operator==(const MidiEffectModel&) const = default;
 };
+using EffectModel = MidiEffectModel;
 
 struct RowModel {
     std::string id;
@@ -67,6 +69,7 @@ struct RowModel {
     MidiFilter      filter;                  // channels, groups, ranges, transpose
     bool            midiActive      = false; // MIDI reached the plugin in the last moment
     std::vector<MidiEffectModel> midiEffects;   // in front of the plugin, in order
+    std::vector<MidiEffectModel> audioEffects;  // after the plugin, in order
 
     // Output side.
     float         gainDb      = 0.0f;

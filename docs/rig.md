@@ -293,7 +293,7 @@ fader down; the fader moves only the dry; a muted row sends nothing; going
 back to post-fader ramps without a step. The rig file round-trips `preFader`;
 `testRig` (Session) and `testRigControls` (controller) set it.
 
-## Audio effects on a row (proposed 2026-12-14)
+## Audio effects on a row (built 2026-12-14)
 
 A row can run CLAP audio effects after its instrument (an amp sim or EQ on
 an electric piano, a compressor on a bass, a phaser on one sound only). The
@@ -311,9 +311,9 @@ in front of the instrument.
   so both kinds of send hear them, and so does the row's meter.
 - **No fixed number,** as MIDI effects: one dropdown, the first's name and
   "+N".
-- **Effects get no MIDI** at first, as bus effects. Their parameters are
-  control-link targets as a row plugin's are (docs/controls.md), named by
-  the effect's id within the row.
+- **Effects get no MIDI** at first, as bus effects. Control links to their
+  parameters wait, as MIDI effects' do (MILESTONES.md); the engine already
+  routes a parameter change to them (`Engine::appendParameter`).
 - **Bypass** passes the audio around an effect; it stays in the graph and
   still takes parameter changes (as a bypassed MIDI effect does).
 - **A missing effect** (not installed, or its row's plugin isn't) is kept,
@@ -329,17 +329,21 @@ in front of the instrument.
 - **Channels:** a mono plugin into a stereo effect feeds both of its
   inputs; the row's channel count after the chain is the last effect's
   main output (one or two). Buffers for each stage are built ahead with the
-  graph (`SlotState`), like the bus stages (`BusState`).
+  graph (`SlotState::audioStages`), like the bus stages (`BusState`); the
+  row's gain, meter, sends and quiet check read `SlotState::output`.
+- **Replacing the row's plugin** keeps its effects with the row: the old
+  plugin drains without them, so no effect runs twice in a block.
 - **Lifetime is the plugin's:** an effect that leaves the graph is stopped
   by the audio thread (`EngineGraph::contains` includes them); a muted row
   that suspends stops its effects too.
 - **Quiet detection reads after the chain** (`ownPeak()`), so a muted or
   draining row isn't suspended while its delay or reverb still rings.
 - **DSP%:** the effects' time counts in the row's (`processNs`).
-- **Events:** parameter changes only (control links and the generic
-  editor), in a small per-effect queue like a bus stage's
-  (`BusState::Stage::events`), and effects' own parameter changes reported
-  through `ParamFeedback`.
+- **Events:** parameter changes only (the generic editor's, later control
+  links'), in a small per-effect queue like a bus stage's
+  (`SlotState::AudioStage::params`), and effects' own parameter changes
+  reported through `ParamFeedback`.
+- **Panic:** a second press (the cut) resets them too, for a runaway delay.
 
 ### Rack file (additive; version stays 2)
 
@@ -349,36 +353,39 @@ audio effects together, since both write `state/<slot>.<effect>.bin`.
 
 ### Session and controller
 
-As MIDI effects: `Session::Slot::audioEffects`, created and activated with
-the row (`prepareStep()`), saved by `capture()`, idled; `addAudioEffect`
-(refused for a plugin without an audio input and output, or a placeholder
-row), `removeAudioEffect`, `moveAudioEffect`, `setAudioEffectBypassed`, all
-structural. Editors as `"<slot>/<effect>"`, titled as MIDI effects' are.
-`RowModel::audioEffects`. The `stagehand` rack listing prints them.
+As MIDI effects, sharing their code (`Session::EffectSide`):
+`Session::Slot::audioEffects`, created and activated with the row
+(`prepareStep()`), saved by `capture()`, idled; `addAudioEffect` (refused
+for a plugin without an audio input and output, or a placeholder row),
+`removeAudioEffect`, `moveAudioEffect`, `setAudioEffectBypassed`, all
+structural. Editors as `"<slot>/<effect>"` (`openEffectEditor`, either
+kind), titled as MIDI effects' are. `RowModel::audioEffects`. The
+`stagehand` rack listing prints them.
 
 ### Window
 
-- **An FX dropdown** on the row's output side, between the plugin's Editor
-  and M: the first effect's name, "+N", or "FX" dimmed when there are none;
-  red if one isn't loaded, dim if all are bypassed. Its menu: each effect
-  with *Editor*, *Bypass*, *Move up*, *Move down*, *Remove*, then *Add an
-  audio effect...*, the scan's audio effects. The exact placement is settled
-  with a screenshot when it's built: the row is already full, and the DSP
-  readout may move under both buttons.
+- **An FX dropdown** under the Control Links button and Editor (which move
+  up, stacked as the sends are): the first effect's name, "+N", or "FX"
+  dimmed when there are none; red if one isn't loaded, dim if all are
+  bypassed; **E** for a lone effect's editor. Its menu: each effect with
+  *Editor*, *Bypass*, *Move up*, *Move down*, *Remove*, then *Add an audio
+  effect...*, the scan's audio effects (`RackWidget::openFxMenu`, shared
+  with MIDI FX). The row's DSP readout moved to the end of the name's line.
 - **"+ Add plugin"** keeps audio effects greyed, now under "Effects: add one
-  to a row's FX or a bus".
+  from a row's FX, or on a bus".
 - The help page's rows section gains FX; its rig section gains Pre / Post.
 
 ### Milestones (proposed)
 
 1. **Pre-fader buses** (built 2026-12-14): a tap ramp per send,
    `preFader`, the toggle, the rig file.
-2. **Row effects, engine:** the chain, channels, bypass, quiet detection
-   after it, lifetime. Tests with `FakeEffect`: two in series, mono into
-   stereo, bypass, a muted row ringing out through a delay before suspending,
-   both send taps hearing the effects.
-3. **Row effects, file, Session, controller and window,** control links to
-   their parameters, help.
+2. **Row effects, engine** (built 2026-12-14): the chain, channels, bypass,
+   quiet detection after it, lifetime. `testAudioEffects` (engine): two in
+   series, the gain after them, bypass, a send hearing them, one leaving,
+   mono into stereo, a parameter change, a draining row waiting for a tail.
+3. **Row effects, file, Session, controller and window** (built 2026-12-14),
+   help. `testMidiEffects` (rack file) and `testAudioEffects` (Session,
+   controller). Control links to their parameters wait, with MIDI effects'.
 
 ## Open questions
 

@@ -96,6 +96,34 @@ EngineGraph::EngineGraph(std::vector<SlotConfig> slotConfigs, std::vector<BusCon
         state.channels.resize(state.audioChannels);
         for (std::uint32_t c = 0; c < state.audioChannels; ++c)
             state.channels[c] = state.audio.data() + std::size_t{c} * kMaxPluginBlockFrames;
+
+        // The audio effects, chained as a bus's stages: each reads what the
+        // last one not bypassed produced (a mono stage feeds both channels of
+        // a stereo input; a mono input takes the left).
+        std::vector<const float*> source(state.channels.begin(), state.channels.end());
+        const std::vector<std::shared_ptr<HostedPlugin>>& inserts = configs[i].audioEffects;
+        state.audioStages.resize(inserts.size());
+        for (std::size_t e = 0; e < inserts.size(); ++e) {
+            SlotState::AudioStage& stage  = state.audioStages[e];
+            const PortLayout       own    = inserts[e]->portLayout();
+            stage.params.resize(kMaxBusEffectEvents);
+            if (const int in = mainAudioInput(own); in >= 0 && !source.empty()) {
+                const std::uint32_t channels = own.audioInputs[static_cast<std::size_t>(in)].channelCount;
+                for (std::uint32_t c = 0; c < channels; ++c)
+                    stage.in.push_back(source[std::min<std::size_t>(c, source.size() - 1)]);
+            }
+            std::uint32_t outChannels = 0;
+            if (const int out = mainAudioOutput(own); out >= 0)
+                outChannels = own.audioOutputs[static_cast<std::size_t>(out)].channelCount;
+            stage.audio.assign(std::size_t{outChannels} * kMaxPluginBlockFrames, 0.0f);
+            stage.out.resize(outChannels);
+            for (std::uint32_t c = 0; c < outChannels; ++c)
+                stage.out[c] = stage.audio.data() + std::size_t{c} * kMaxPluginBlockFrames;
+            if (configs[i].audioBypassed(e)) continue;   // the audio goes around it
+            source.assign(stage.out.begin(), stage.out.end());
+        }
+        state.output         = std::move(source);
+        state.outputChannels = static_cast<std::uint32_t>(state.output.size());
     }
 }
 
@@ -103,6 +131,8 @@ bool EngineGraph::contains(const HostedPlugin* plugin) const noexcept {
     for (const SlotConfig& slot : configs) {
         if (slot.plugin.get() == plugin) return true;
         for (const auto& effect : slot.midiEffects)
+            if (effect.get() == plugin) return true;
+        for (const auto& effect : slot.audioEffects)
             if (effect.get() == plugin) return true;
     }
     for (const BusConfig& bus : busConfigs)

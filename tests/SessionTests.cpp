@@ -569,6 +569,89 @@ void testMidiEffects() {
     engine->collect();
 }
 
+// A row's audio effects (docs/rig.md, "Audio effects on a row"): loaded,
+// kept when missing, captured, edited live, and after the plugin.
+void testAudioEffects() {
+    FakeFactory factory;
+    factory.installed    = {installedPlugin("synth", "/clap/Synth.clap"), installedPlugin("amp", "/clap/Amp.clap"),
+                            installedPlugin("arp", "/clap/Arp.clap")};
+    factory.audioEffects = {"amp"};
+    factory.noteEffects  = {"arp"};
+    FakeMidiInput midi;
+    NullHost      host;
+    auto          engine = std::make_unique<Engine>();
+    Session       session(factory, host, midi, *engine);
+
+    RackSlot   a = slot("a", "synth", "/clap/Synth.clap");
+    RackEffect amp;
+    amp.id     = "amp";
+    amp.plugin = factory.installed[1];
+    amp.state  = bytes("amp-state");
+    RackEffect gone;
+    gone.id        = "gone";
+    gone.plugin.id = "not.installed";
+    gone.state     = bytes("keep-me");
+    a.audioEffects = {amp, gone};
+    Rack rack;
+    rack.slots = {a};
+
+    Session::LoadReport report;
+    CHECK(session.load(rack, 48000.0, report));
+    CHECK(report.warnings.size() == 1);   // the missing effect
+    const Session::Slot* row = session.slot("a");
+    CHECK(row != nullptr && row->audioEffects.size() == 2);
+    if (row == nullptr || row->audioEffects.size() != 2) return;
+    auto* first = dynamic_cast<FakeEffect*>(row->audioEffects[0].plugin.get());
+    CHECK(first != nullptr && first->state == bytes("amp-state") && !row->audioEffects[1].plugin);
+    const auto problems = session.runningProblems();
+    CHECK(std::count_if(problems.begin(), problems.end(),
+                        [](const std::string& p) { return p.find("audio effect 'gone'") != std::string::npos; }) == 1);
+
+    auto lastLeft = [&] {   // one block; its last left sample
+        std::vector<float>   left(64), right(64);
+        float*               channels[2] = {left.data(), right.data()};
+        AudioCallbackContext ctx;
+        ctx.frameCount      = 64;
+        ctx.blockStartTime  = 1'000'000'000;
+        ctx.time.sampleRate = 48000.0;
+        ctx.output          = AudioBuffer{channels, 2, 64};
+        engine->process(ctx);
+        return left[63];
+    };
+    // In the graph after the synth (1.0): doubled; the missing one passed by.
+    CHECK(lastLeft() == 2.0f && first != nullptr && first->processed == 1);
+
+    if (first != nullptr) first->state = bytes("amp-edited");
+    Rack captured = session.capture();
+    CHECK(captured.slots.size() == 1 && captured.slots[0].audioEffects.size() == 2);
+    if (captured.slots.size() == 1 && captured.slots[0].audioEffects.size() == 2) {
+        const auto& e = captured.slots[0].audioEffects;
+        CHECK(e[0].state == bytes("amp-edited") && e[1].state == bytes("keep-me") && e[1].plugin.id == "not.installed");
+    }
+
+    // Live edits: not a note effect; ids unique across the row's MIDI and audio effects.
+    std::string problem;
+    CHECK(session.addAudioEffect("a", factory.installed[2], 0, problem).empty() && !problem.empty());   // no audio
+    problem.clear();
+    CHECK(session.addMidiEffect("a", factory.installed[2], 0, problem) == "arp");
+    CHECK(session.addAudioEffect("a", factory.installed[1], 9, problem) == "amp-2");   // at the end
+    CHECK(session.slot("a")->saved.audioEffects.back().id == "amp-2");
+    CHECK(session.moveAudioEffect("a", "amp-2", -9) && session.slot("a")->saved.audioEffects[0].id == "amp-2");
+    CHECK(session.setAudioEffectBypassed("a", "amp", true));
+    CHECK(!session.setMidiEffectBypassed("a", "amp", true));   // not one of its MIDI effects
+    session.flush();
+    CHECK(lastLeft() == 2.0f);   // amp-2 doubles; amp is bypassed
+
+    CHECK(session.removeAudioEffect("a", "amp-2") && session.slot("a")->audioEffects.size() == 2);
+    session.flush();
+    CHECK(lastLeft() == 1.0f);   // amp bypassed, gone missing: the synth alone
+    CHECK(session.modified());
+
+    session.unload();
+    runBlock(*engine);
+    engine->collect();
+}
+
 } // namespace
 
 // The rig (docs/rig.md): its effects outlive rack loads (same instances, never
@@ -925,8 +1008,9 @@ void testReplacePlugin() {
     using Kind = ControlLinkTarget::Kind;
     FakeFactory factory;
     factory.installed   = {installedPlugin("synth", "/clap/Synth.clap"), installedPlugin("organ", "/clap/Organ.clap"),
-                           installedPlugin("arp", "/clap/Arp.clap")};
-    factory.noteEffects = {"arp"};
+                           installedPlugin("arp", "/clap/Arp.clap"), installedPlugin("amp", "/clap/Amp.clap")};
+    factory.noteEffects  = {"arp"};
+    factory.audioEffects = {"amp"};
     FakeMidiInput midi;
     NullHost      host;
     auto          engine = std::make_unique<Engine>();
@@ -935,12 +1019,16 @@ void testReplacePlugin() {
     RackMidiEffect arp;
     arp.id     = "arp";
     arp.plugin = factory.installed[2];
+    RackEffect amp;
+    amp.id     = "amp";
+    amp.plugin = factory.installed[3];
     RackSlot a = slot("a", "synth", "/clap/Synth.clap");
     a.name               = "synth";   // still its plugin's name
     a.state              = bytes("synth-state");
     a.gainDb             = -6.0f;
     a.filter.transpose   = 5;
     a.midiEffects        = {arp};
+    a.audioEffects       = {amp};
     RackSlot b           = slot("b", "not.installed");   // named "b": kept
     b.midiEffects        = {arp};
     Rack rack;
@@ -969,6 +1057,7 @@ void testReplacePlugin() {
     const std::shared_ptr<SlotRuntime> oldRuntime = session.slot("a")->runtime;
     const std::weak_ptr<HostedPlugin>  oldPlugin  = session.slot("a")->plugin;
     const HostedPlugin* const          effect     = session.slot("a")->midiEffects[0].plugin.get();
+    const HostedPlugin* const          insert     = session.slot("a")->audioEffects[0].plugin.get();
 
     std::string problem;
     CHECK(!session.replacePlugin("a", installedPlugin("missing", "/nowhere"), problem) && !problem.empty());
@@ -982,13 +1071,15 @@ void testReplacePlugin() {
     CHECK(row->saved.name == "organ" && row->saved.plugin.id == "organ" && row->saved.state.empty());
     CHECK(row->saved.gainDb == -6.0f && row->saved.filter.transpose == 5);
     CHECK(row->midiEffects.size() == 1 && row->midiEffects[0].plugin.get() == effect);
+    CHECK(row->audioEffects.size() == 1 && row->audioEffects[0].plugin.get() == insert);
     auto* organ = dynamic_cast<FakePlugin*>(row->plugin.get());
     CHECK(organ != nullptr && organ->active && organ->state.empty());
     CHECK(row->runtime != oldRuntime);
     // The old one: muted (its notes end, it fades), draining, without the row's effects.
     CHECK(session.drainingSlots().size() == 1);
     if (session.drainingSlots().size() != 1) return;
-    CHECK(session.drainingSlots()[0].runtime == oldRuntime && session.drainingSlots()[0].midiEffects.empty());
+    CHECK(session.drainingSlots()[0].runtime == oldRuntime && session.drainingSlots()[0].midiEffects.empty() &&
+          session.drainingSlots()[0].audioEffects.empty());   // they stay with the row: never run twice
     CHECK(oldRuntime->muted.load() && oldRuntime->targetGain.load() == 0.0f);
     // Only the links to the old plugin's parameters went.
     const std::vector<ControlLinkSetup>& links = session.controlLinks(ControlScope::Song);
@@ -1021,6 +1112,7 @@ void testReplacePlugin() {
 
 int main() {
     testMidiEffects();
+    testAudioEffects();
     testLoad();
     testNoFallbackToAll();
     testDevicesByName();

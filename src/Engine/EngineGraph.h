@@ -52,7 +52,20 @@ struct SlotConfig {
     bool bypassed(std::size_t effect) const noexcept {
         return effect < midiEffectBypassed.size() && midiEffectBypassed[effect];
     }
-    std::uint32_t firstOutput = 0;      // backend output for the plugin's first channel
+    // The row's audio effects (CLAP audio effects), in order, after its plugin
+    // (docs/rig.md, "Audio effects on a row"): the plugin's main output goes
+    // to the first one's main input, each one's output to the next, and the
+    // last one's is the row's, before its gain, mute and sends. Activated
+    // like `plugin`; none may be null.
+    std::vector<std::shared_ptr<HostedPlugin>> audioEffects;
+    // Parallel to audioEffects (missing = no): a bypassed one still runs (on
+    // the audio at its place, for its parameter changes and its tail), but
+    // its output is dropped, so the row's audio goes around it.
+    std::vector<bool> audioEffectBypassed;
+    bool audioBypassed(std::size_t effect) const noexcept {
+        return effect < audioEffectBypassed.size() && audioEffectBypassed[effect];
+    }
+    std::uint32_t firstOutput = 0;      // backend output for the row's first channel
     // A slot of the rack switched away from, ringing out (docs/setlists.md,
     // section 3): no new note-ons reach it, the rest of its MIDI does (a
     // note-off through the held-note table, a pedal), its gain and sends stay,
@@ -87,7 +100,8 @@ struct BusConfig {
 // v1 topology is MainStage-style: incoming MIDI fans out to every slot whose
 // filter accepts it (layers, splits), and each slot's main audio output is
 // summed into the backend outputs. A mono plugin feeds its first two outputs.
-// Insert effects and general routing extend this type later; the Engine
+// Each row may run MIDI effects before its plugin and audio effects after it.
+// General routing extends this type later; the Engine
 // contract (commit / adopt / retire) does not change.
 class EngineGraph {
 public:
@@ -138,6 +152,21 @@ private:
         std::uint32_t       cursor        = 0;   // next event to hand out (block splitting)
         std::vector<float>  audio;               // audioChannels * kMaxPluginBlockFrames
         std::vector<float*> channels;            // pointers into `audio`
+        // The audio effects after the plugin, one per SlotConfig::audioEffects,
+        // chained as a bus's stages are; and the row's output after them (the
+        // plugin's channels when there are none), which its gain, meter and
+        // sends take. outputChannels is its count.
+        struct AudioStage {
+            std::vector<const float*> in;
+            std::vector<float>         audio;   // its output, channels * kMaxPluginBlockFrames
+            std::vector<float*>        out;
+            std::vector<Event>         params;  // one block's parameter changes; fixed capacity
+            std::uint32_t              paramCount  = 0;
+            std::uint32_t              paramCursor = 0;
+        };
+        std::vector<AudioStage>   audioStages;
+        std::vector<const float*> output;
+        std::uint32_t             outputChannels = 0;
         bool                fresh         = false;   // new in this graph: gets the held pedals (set at adoption)
         std::int64_t        processNs     = 0;       // this block's time in process(), for its LoadMeter
     };

@@ -13,7 +13,7 @@
 ## On This Page
 [Overview](#overview) · [Getting Started](#getting-started) · [Nomenclature](#nomenclature) · [The Window](#window) · [Files and Saving](#files)
 
-**The rack —** [Rack Rows](#rows) · [Adding Plugins](#adding) · [Inputs and Filters](#inputs) · [MIDI Effects](#midifx) · [Levels and Outputs](#levels) · [The Rig's Buses](#buses)
+**The rack —** [Rack Rows](#rows) · [Adding Plugins](#adding) · [Inputs and Filters](#inputs) · [MIDI Effects](#midifx) · [Audio Effects](#audiofx) · [Levels and Outputs](#levels) · [The Rig's Buses](#buses)
 
 **Time and sources —** [Transport and Click](#transport) · [Count-in](#count-in) · [The Sources Dock](#dock) · [Sequences](#sequences) · [Loopers](#loopers)
 
@@ -96,10 +96,10 @@ Started with `--no-save`, StageHand never saves: Save and Save As are disabled.
 ## Rack Rows {#rows}
 Each row is one plugin, in three parts:
 - **Input** (left): the input menu, the **MIDI FX** menu, a MIDI 1.0 / 2.0 badge, the key range bar, and the filter chip ([Inputs and Filters](#inputs), [MIDI Effects](#midifx)).
-- **Plugin** (middle): the row's name, the plugin and its maker, its **Control Links** button (the MIDI plug), **Editor**, and its share of the DSP load.
+- **Plugin** (middle): the row's name and its share of the DSP load, the plugin and its maker, its **Control Links** button (the MIDI plug) and **Editor**, and under them the **FX** menu ([Audio Effects](#audiofx)).
 - **Output** (right): **M** (mute), the two sends (**A** and **B**), the fader over a stereo meter, the clip light, the level, and the output pair ([Levels and Outputs](#levels)).
 
-**Click the row's name** to type a new one (left empty, it's the plugin's name again). **Click the plugin's name** under it to replace the plugin: the row keeps its settings, MIDI effects and what plays into it, and the new plugin starts from its defaults. This song's Control Links to the old plugin's parameters go.
+**Click the row's name** to type a new one (left empty, it's the plugin's name again). **Click the plugin's name** under it to replace the plugin: the row keeps its settings, MIDI and audio effects and what plays into it, and the new plugin starts from its defaults. This song's Control Links to the old plugin's parameters go.
 
 **Editor** opens the plugin's own window. For a plugin without one, it opens StageHand's **generic editor** instead: a slider, switch or menu for each of its parameters, and the value as the plugin writes it (click it to type a number). Double-click a control for its default; Shift-drag a slider for finer steps. It only opens when you click Editor.
 
@@ -113,7 +113,7 @@ A row whose plugin can't be found is kept as a placeholder, with the reason, so 
 ::: {.callout .callout-note .card}
 ## Adding Plugins {#adding}
 StageHand finds CLAP plugins in the usual places: `~/Library/Audio/Plug-Ins/CLAP` and `/Library/Audio/Plug-Ins/CLAP` on the Mac, `~/.clap` and `/usr/lib/clap` on Linux, and anywhere `CLAP_PATH` names.
-- **+ Add plugin** lists the instruments, then the note effects and the audio effects, greyed: note effects go in a row's MIDI FX menu, audio effects on the rig's buses.
+- **+ Add plugin** lists the instruments, then the note effects and the audio effects, greyed: note effects go in a row's MIDI FX menu, audio effects in a row's FX menu or on the rig's buses.
 - **Right-click below the rows**, or click the **+** there, for the instruments alone.
 
 The new row goes at the bottom. The first scan can take a moment; after that the list opens at once.
@@ -146,6 +146,16 @@ A row can run note effects (CLAP plugins that change MIDI, such as Retune) in fr
 - For each effect the menu has **Editor**, **Bypass** (the row hears its input directly), **Move up**, **Move down** and **Remove**. A bypassed effect's editor window says "(bypassed)" in its title, since the effect's own editor can't show it.
 - With one effect, **E** beside the menu opens its editor.
 - An effect that isn't installed shows in red. It's kept and saved with the rack, and the row's MIDI passes it by until it's back.
+:::
+
+::: {.callout .callout-note .card}
+## Audio Effects {#audiofx}
+A row can run audio effects (an amp, an EQ, a compressor, a phaser on this sound only) after its plugin. The plugin's sound goes through them, in order, then to the row's fader, its meter and its sends, so the buses hear them too.
+
+- **The FX menu**, under **Editor**, works as the MIDI FX menu does: the first effect's name (and "+1" for each more), or "FX" when there are none; **Add an audio effect...**; and for each, **Editor**, **Bypass** (the sound goes around it), **Move up**, **Move down** and **Remove**. With one effect, **E** opens its editor.
+- **They belong to the song,** saved in its rack, as the row's plugin is. Effects every song shares, whose tails should ring through a song switch, go on the [rig's buses](#buses).
+- A row that's muted, or left behind by a song switch, rests only once its effects' tails have died away.
+- An effect that isn't installed shows in red. It's kept and saved with the rack, and the row's sound passes it by until it's back.
 :::
 
 ::: {.callout .callout-note .card}

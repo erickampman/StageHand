@@ -303,6 +303,63 @@ void testMidiEffects() {
     CHECK(*rig.editorsOpen == 0);
 }
 
+// A row's audio effects (docs/rig.md, "Audio effects on a row"), as its MIDI
+// effects: in the view model, added (or refused), bypassed, moved, their
+// editors, idled; ids unique across both kinds, so one editor key serves both.
+void testAudioEffects() {
+    Rig rig;
+    rig.factory.installed.push_back(installedPlugin("amp", "/clap/Amp.clap"));
+    rig.factory.installed.push_back(installedPlugin("retune", "/clap/Retune.clap"));
+    rig.factory.audioEffects = {"amp"};
+    rig.factory.noteEffects  = {"retune"};
+    rig.factory.withEditor   = {"amp"};
+    Session::LoadReport report;
+    rig.session->load(testRack(), 48000.0, report);
+    RackController controller(*rig.session, *rig.engine, rig.midi, rig.factory, rig.config());
+
+    const PluginDescriptor amp    = rig.factory.installed[rig.factory.installed.size() - 2];
+    const PluginDescriptor retune = rig.factory.installed.back();
+    controller.addAudioEffect("a", amp);
+    controller.addAudioEffect("a", amp);
+    controller.addAudioEffect("b", amp);      // a placeholder row: refused
+    controller.addAudioEffect("a", retune);   // no audio in and out: refused
+    CHECK(controller.takeNotices().size() == 2);
+    controller.tick(1.0);
+    const RowModel& a = controller.view().rows[0];
+    CHECK(a.audioEffects.size() == 2 && a.midiEffects.empty());
+    if (a.audioEffects.size() != 2) return;
+    CHECK(a.audioEffects[0].id == "amp" && a.audioEffects[1].id == "amp-2" && a.audioEffects[0].hasEditor);
+    CHECK(controller.view().modified);
+
+    controller.setAudioEffectBypassed("a", "amp", true);
+    controller.moveAudioEffect("a", "amp-2", -1);
+    controller.openEffectEditor("a", "amp");
+    controller.openEffectEditor("a", "amp");   // already open: no second window
+    CHECK(*rig.editorsOpen == 1);
+    controller.tick(1.1);
+    const RowModel& moved = controller.view().rows[0];
+    CHECK(moved.audioEffects.size() == 2 && moved.audioEffects[0].id == "amp-2" && moved.audioEffects[1].bypassed &&
+          moved.audioEffects[1].editorOpen);
+    FakeEditor* window = rig.editors.empty() ? nullptr : rig.editors.back();
+    CHECK(window != nullptr && window->title.find(" (bypassed) (StageHand)") != std::string::npos);
+
+    FakeEffect* effect = rig.factory.createdAudio["amp"];   // the last made: amp-2
+    const int idles = effect != nullptr ? effect->idles : 0;
+    controller.service();
+    CHECK(effect != nullptr && effect->idles == idles + 1);
+
+    controller.addMidiEffect("a", retune);   // an id of its own, across both kinds
+    controller.tick(1.2);
+    CHECK(controller.view().rows[0].midiEffects.size() == 1 && controller.view().rows[0].midiEffects[0].id == "retune");
+
+    controller.removeAudioEffect("a", "amp");   // closes its editor first
+    CHECK(*rig.editorsOpen == 0);
+    controller.openEffectEditor("a", "amp-2");
+    CHECK(*rig.editorsOpen == 1);
+    controller.removeSlot("a");                 // its effects' editors close with it
+    CHECK(*rig.editorsOpen == 0);
+}
+
 ParameterInfo param(std::uint32_t id, const char* name, double low, double high, double def, bool stepped = false) {
     ParameterInfo p;
     p.id           = id;
@@ -2542,6 +2599,7 @@ int main() {
     testMetersAndActivity();
     testEditorsAndRemove();
     testMidiEffects();
+    testAudioEffects();
     testGenericEditor();
     testAddPlugin();
     testSave();

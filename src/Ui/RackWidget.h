@@ -206,8 +206,12 @@ private:
     void openSourceMenu(const RowModel& row, float x, float y);
     // A row's MIDI effects (docs/midi-effects.md): each one's Editor, Bypass,
     // Move and Remove, then Add a MIDI effect (the note effects).
-    void openMidiFxMenu(const RowModel& row, float x, float y);
-    void openNoteEffectMenu(const std::string& rowId, float x, float y);
+    // A row's MIDI effects (audio false) or audio effects (true): the list
+    // with each one's Editor, Bypass, Move and Remove; then adding one.
+    void openFxMenu(const RowModel& row, bool audio, float x, float y);
+    void openAddEffectMenu(const std::string& rowId, bool audio, float x, float y);
+    // An effects dropdown (the first one's name, "+N"; E for a lone one's editor).
+    void fxDropdown(const RowModel& row, bool audio, float x, float y, float w, float h, const char* empty);
     void removeRow(const std::string& id);   // at once (Shift-click on its X), or once confirmed
     void confirmRemoveRow(const std::string& id, const std::string& name, float right, float y);
     void openOutputMenu(const RowModel& row, float x, float y);

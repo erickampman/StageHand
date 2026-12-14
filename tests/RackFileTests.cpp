@@ -235,6 +235,37 @@ void testMidiEffects(const fs::path& dir) {
     twice.midiEffects[1].id = "retune";
     rack.slots = {twice};
     CHECK(!saveRack((dir / "Twice.rack").string(), rack).ok);
+
+    // Audio effects (docs/rig.md, "Audio effects on a row"), after the plugin.
+    RackEffect amp;
+    amp.id          = "amp";
+    amp.name        = "Amp";
+    amp.plugin.id   = "com.example.amp";
+    amp.plugin.path = "/opt/clap/Amp.clap";
+    amp.state       = bytes("drive 7");
+    RackEffect eq;
+    eq.id       = "eq";
+    eq.plugin.id = "com.example.eq";
+    eq.bypassed = true;
+    pad.audioEffects = {amp, eq};
+    rack.slots       = {pad};
+    CHECK(saveRack((dir / "Audio.rack").string(), rack).ok);
+    CHECK(fs::exists(dir / "Audio.rack/state/pad.amp.bin"));
+    result = loadRack((dir / "Audio.rack").string(), loaded);
+    CHECK(result.ok && result.warnings.empty() && loaded.slots.size() == 1);
+    if (loaded.slots.size() == 1) {
+        const auto& audio = loaded.slots[0].audioEffects;
+        CHECK(audio.size() == 2 && loaded.slots[0].midiEffects.size() == 2);
+        if (audio.size() == 2) {
+            CHECK(audio[0].id == "amp" && audio[0].name == "Amp" && audio[0].state == amp.state && !audio[0].bypassed);
+            CHECK(audio[0].plugin.path == "/opt/clap/Amp.clap" && audio[0].plugin.kind == PluginKind::Effect);
+            CHECK(audio[1].id == "eq" && audio[1].bypassed && audio[1].state.empty());
+        }
+    }
+    RackSlot clash = pad;   // ids are unique across a row's MIDI and audio effects
+    clash.audioEffects[1].id = "retune";
+    rack.slots = {clash};
+    CHECK(!saveRack((dir / "Clash.rack").string(), rack).ok);
 }
 
 // "enabled": false, from before mute replaced it, loads as muted.

@@ -408,6 +408,10 @@ private:
     static void          trackRetuned(SlotRuntime& runtime, EventBlock input) noexcept;
     EventBlock           runMidiEffects(std::size_t slot, const TimeInfo& time, std::uint32_t chunkStart,
                                         std::uint32_t chunk, EventBlock input) noexcept;
+    // The row's audio effects, in series after its plugin (docs/rig.md,
+    // "Audio effects on a row"), each with its chunk of parameter changes.
+    void                 runAudioEffects(std::size_t slot, const TimeInfo& time, std::uint32_t chunkStart,
+                                         std::uint32_t chunk) noexcept;
     void                 advanceTransport(const AudioCallbackContext& ctx) noexcept;
     void                 makeSequenceBlock(const AudioCallbackContext& ctx) noexcept;
     void                 renderClick(const AudioCallbackContext& ctx) noexcept;

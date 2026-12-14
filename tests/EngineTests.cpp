@@ -809,6 +809,103 @@ void testBuses() {
     engine->collect();
 }
 
+// A row's audio effects (docs/rig.md, "Audio effects on a row"): in series
+// after its plugin, before its gain, mute and sends.
+void testAudioEffects() {
+    auto settle = [](Engine& engine, int blocks = 32) {
+        std::vector<std::vector<float>> last;
+        for (int i = 0; i < blocks; ++i) {
+            Block block(64, 48000.0, T);
+            engine.process(block.ctx);
+            last = block.samples;
+        }
+        return last;
+    };
+    auto engine  = std::make_unique<Engine>();
+    auto synth   = std::make_shared<FakePlugin>(2, NoteDialect::Midi, 1.0f);
+    auto doubler = std::make_shared<FakeEffect>(2.0f);
+    auto tripler = std::make_shared<FakeEffect>(3.0f);
+    SlotConfig slot   = slotFor(synth);
+    slot.runtime      = std::make_shared<SlotRuntime>(1.0f);
+    slot.audioEffects = {doubler, tripler};
+    engine->commit(graphOf({slot}));
+
+    // 1.0 doubled, then tripled; the meter reads after them.
+    auto out = settle(*engine);
+    CHECK(std::fabs(out[0][63] - 6.0f) < 1e-5f && std::fabs(out[1][63] - 6.0f) < 1e-5f);
+    CHECK(doubler->lastInputChannels == 2 && tripler->lastInputChannels == 2);
+    CHECK(slot.runtime->meter.take().peak[0] == 6.0f);
+
+    // The gain is after them.
+    slot.runtime->targetGain.store(0.5f);
+    out = settle(*engine);
+    CHECK(std::fabs(out[0][63] - 3.0f) < 1e-5f);
+    slot.runtime->targetGain.store(1.0f);
+
+    // Bypassed: the audio goes around it, but it still runs.
+    slot.audioEffectBypassed = {true, false};
+    engine->commit(graphOf({slot}));
+    const int before = doubler->processed;
+    out = settle(*engine);
+    CHECK(std::fabs(out[0][63] - 3.0f) < 1e-5f && doubler->processed > before);
+    engine->collect();
+    CHECK(doubler->stops == 0 && tripler->stops == 0);   // kept across the commit
+
+    // Sends hear them: 3 dry, plus 0.5 * 3 through an empty bus.
+    BusConfig bus;
+    bus.runtime = std::make_shared<SlotRuntime>(1.0f);
+    slot.runtime->targetSend[0].store(0.5f);
+    engine->commit(std::make_unique<EngineGraph>(std::vector<SlotConfig>{slot}, std::vector<BusConfig>{bus}));
+    out = settle(*engine);
+    CHECK(std::fabs(out[0][63] - 4.5f) < 1e-5f);
+    slot.runtime->targetSend[0].store(0.0f);
+
+    // An effect that leaves the row is stopped.
+    slot.audioEffects        = {tripler};
+    slot.audioEffectBypassed = {};
+    engine->commit(graphOf({slot}));
+    out = settle(*engine);
+    engine->collect();
+    CHECK(std::fabs(out[0][63] - 3.0f) < 1e-5f && doubler->stops == 1 && tripler->stops == 0);
+
+    // A mono plugin into a stereo effect: both of its inputs, both outputs.
+    auto mono = std::make_shared<FakePlugin>(1, NoteDialect::Midi, 1.0f);
+    auto wide = std::make_shared<FakeEffect>(2.0f);
+    SlotConfig monoSlot   = slotFor(mono);
+    monoSlot.audioEffects = {wide};
+    engine->commit(graphOf({monoSlot}));
+    out = settle(*engine);
+    CHECK(wide->lastInputChannels == 2 && std::fabs(out[0][63] - 2.0f) < 1e-5f && std::fabs(out[1][63] - 2.0f) < 1e-5f);
+
+    // A parameter change reaches the effect.
+    CHECK(engine->setParameter(wide.get(), 7, 0.25));
+    settle(*engine, 1);
+    CHECK(std::any_of(wide->received.begin(), wide->received.end(), [](const Event& e) {
+        return e.type == EventType::ParamValue && e.param.id == 7 && e.value == 0.25;
+    }));
+
+    // A row ringing out (a song switch) waits for its effect's tail, not its
+    // plugin's silence: the plugin stops at once, the tail lasts 0.5 s.
+    auto ringing        = std::make_shared<FakeEffect>(1.0f);
+    ringing->ringFrames = 24000;
+    SlotConfig drain    = slotFor(synth);
+    drain.runtime       = std::make_shared<SlotRuntime>(1.0f);
+    drain.audioEffects  = {ringing};
+    drain.draining      = true;
+    engine->commit(graphOf({drain}));
+    settle(*engine, 4);
+    synth->level = 0.0f;
+    out = settle(*engine, 225);   // 0.3 s: past kQuietSeconds, inside the tail
+    CHECK(out[0][63] == 0.5f && !drain.runtime->drained.load());
+    settle(*engine, 375);         // 0.8 s: the tail and kQuietSeconds over
+    CHECK(drain.runtime->drained.load() && ringing->stops == 1);
+    synth->level = 1.0f;
+
+    engine->commit(nullptr);
+    settle(*engine, 1);
+    engine->collect();
+}
+
 void testSlotMeters() {
     auto engine = std::make_unique<Engine>();
     auto stereo = std::make_shared<FakePlugin>(2, NoteDialect::Midi, 1.0f);
@@ -1834,6 +1931,7 @@ int main() {
     testSetlistTriggers();
     testSongSwitch();
     testBuses();
+    testAudioEffects();
     testTransport();
     testPanic();
     testPanicRetunedKeys();

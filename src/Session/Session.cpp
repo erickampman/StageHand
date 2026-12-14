@@ -170,22 +170,26 @@ bool Session::prepareStep(PreparedRack& prepared) {
         applySends(slot);
         slot.saved.plugin.path = plugin->descriptor().path;   // where it was actually found
     }
-    for (std::size_t e = 0; e < saved.midiEffects.size(); ++e) {
-        RackMidiEffect&  effect = slot.saved.midiEffects[e];
-        Slot::MidiEffect loaded;
-        if (slot.plugin) {
-            bool rejected = false;
-            loaded = createMidiEffect(effect, prepared.rate, prepared.scanned, prepared.haveScan, rejected);
-            if (rejected)
-                prepared.warnings.push_back(where + "MIDI effect '" + effect.id +
-                                            "': the plugin rejected its saved state; it starts from its defaults");
-            if (loaded.plugin) effect.plugin.path = loaded.plugin->descriptor().path;
-            else
-                prepared.warnings.push_back(where + "MIDI effect '" + effect.id + "': " + loaded.loadProblem +
-                                            "; kept, and the row's MIDI passes it by");
+    auto loadEffects = [&](std::vector<RackEffect>& list, std::vector<Slot::Effect>& into, const char* kind,
+                           const char* passes) {
+        for (RackEffect& effect : list) {
+            Slot::Effect loaded;
+            if (slot.plugin) {
+                bool rejected = false;
+                loaded = createMidiEffect(effect, prepared.rate, prepared.scanned, prepared.haveScan, rejected);
+                if (rejected)
+                    prepared.warnings.push_back(where + kind + " '" + effect.id +
+                                                "': the plugin rejected its saved state; it starts from its defaults");
+                if (loaded.plugin) effect.plugin.path = loaded.plugin->descriptor().path;
+                else
+                    prepared.warnings.push_back(where + kind + " '" + effect.id + "': " + loaded.loadProblem +
+                                                "; kept, and the row's " + passes + " passes it by");
+            }
+            into.push_back(std::move(loaded));
         }
-        slot.midiEffects.push_back(std::move(loaded));
-    }
+    };
+    loadEffects(slot.saved.midiEffects, slot.midiEffects, "MIDI effect", "MIDI");
+    loadEffects(slot.saved.audioEffects, slot.audioEffects, "audio effect", "audio");
     prepared.slots.push_back(std::move(slot));
     return prepared.ready();
 }
@@ -276,7 +280,9 @@ bool Session::activate(std::unique_ptr<PreparedRack> prepared, LoadReport& repor
 void PreparedRack::idle() {
     for (const Session::Slot& slot : slots) {
         if (slot.plugin) slot.plugin->idle();
-        for (const Session::Slot::MidiEffect& effect : slot.midiEffects)
+        for (const Session::Slot::Effect& effect : slot.midiEffects)
+            if (effect.plugin) effect.plugin->idle();
+        for (const Session::Slot::Effect& effect : slot.audioEffects)
             if (effect.plugin) effect.plugin->idle();
     }
 }
@@ -302,6 +308,11 @@ Rack Session::capture() const {
             if (const auto& plugin = slot.midiEffects[e].plugin) {
                 std::vector<std::byte> state;
                 if (plugin->saveState(state)) saved.midiEffects[e].state = std::move(state);
+            }
+        for (std::size_t e = 0; e < slot.audioEffects.size() && e < saved.audioEffects.size(); ++e)
+            if (const auto& plugin = slot.audioEffects[e].plugin) {
+                std::vector<std::byte> state;
+                if (plugin->saveState(state)) saved.audioEffects[e].state = std::move(state);
             }
         rack.slots.push_back(std::move(saved));
     }
@@ -592,6 +603,8 @@ bool Session::replacePlugin(const std::string& id, const PluginDescriptor& plugi
         old.sequenceSources.clear();
         old.midiEffects.clear();
         old.midiEffectBypassed.clear();
+        old.audioEffects.clear();   // they stay with the row, after the new plugin
+        old.audioEffectBypassed.clear();
         old.draining = true;
         old.runtime->targetGain.store(0.0f, std::memory_order_relaxed);
         old.runtime->muted.store(true, std::memory_order_relaxed);
@@ -613,16 +626,19 @@ bool Session::replacePlugin(const std::string& id, const PluginDescriptor& plugi
     applySends(*slot);
     resolveSource(*slot);
 
-    // A placeholder's MIDI effects weren't loaded with it: they can be now.
+    // A placeholder's effects weren't loaded with it: they can be now.
     std::vector<PluginDescriptor> scanned;
     bool                          haveScan = false;
-    for (std::size_t e = 0; e < slot->midiEffects.size() && e < slot->saved.midiEffects.size(); ++e) {
-        if (slot->midiEffects[e].plugin) continue;
-        bool rejected = false;   // it starts from its defaults: nothing more to say
-        slot->midiEffects[e] = createMidiEffect(slot->saved.midiEffects[e], sampleRate, scanned, haveScan, rejected);
-        if (slot->midiEffects[e].plugin)
-            slot->saved.midiEffects[e].plugin.path = slot->midiEffects[e].plugin->descriptor().path;
-    }
+    auto loadMissing = [&](std::vector<RackEffect>& saved, std::vector<Slot::Effect>& effects) {
+        for (std::size_t e = 0; e < effects.size() && e < saved.size(); ++e) {
+            if (effects[e].plugin) continue;
+            bool rejected = false;   // it starts from its defaults: nothing more to say
+            effects[e] = createMidiEffect(saved[e], sampleRate, scanned, haveScan, rejected);
+            if (effects[e].plugin) saved[e].plugin.path = effects[e].plugin->descriptor().path;
+        }
+    };
+    loadMissing(slot->saved.midiEffects, slot->midiEffects);
+    loadMissing(slot->saved.audioEffects, slot->audioEffects);
 
     std::vector<ControlLinkSetup> links = songLinks;   // the old plugin's parameters are gone
     for (ControlLinkSetup& link : links)
@@ -635,8 +651,27 @@ bool Session::replacePlugin(const std::string& id, const PluginDescriptor& plugi
     return true;
 }
 
-std::string Session::addMidiEffect(const std::string& id, const PluginDescriptor& plugin, std::size_t index,
-                                   std::string& problem) {
+namespace {
+
+std::vector<RackEffect>& savedEffects(Session::Slot& slot, Session::EffectSide side) {
+    return side == Session::EffectSide::Midi ? slot.saved.midiEffects : slot.saved.audioEffects;
+}
+std::vector<Session::Slot::Effect>& loadedEffects(Session::Slot& slot, Session::EffectSide side) {
+    return side == Session::EffectSide::Midi ? slot.midiEffects : slot.audioEffects;
+}
+
+// The index of `effect` among `slot`'s effects on `side`, or -1.
+int effectIndex(Session::Slot& slot, Session::EffectSide side, const std::string& effect) {
+    const std::vector<RackEffect>& list = savedEffects(slot, side);
+    for (std::size_t e = 0; e < list.size(); ++e)
+        if (list[e].id == effect) return static_cast<int>(e);
+    return -1;
+}
+
+} // namespace
+
+std::string Session::addEffect(EffectSide side, const std::string& id, const PluginDescriptor& plugin,
+                               std::size_t index, std::string& problem) {
     Slot* slot = find(id);
     if (slot == nullptr) {
         problem = "no row '" + id + "'";
@@ -651,9 +686,14 @@ std::string Session::addMidiEffect(const std::string& id, const PluginDescriptor
         problem = "plugin '" + plugin.id + "' failed to load";
         return {};
     }
-    const PortLayout layout = created->portLayout();
-    if (layout.noteInputs.empty() || layout.noteOutputs.empty()) {
-        problem = "'" + (plugin.name.empty() ? plugin.id : plugin.name) + "' has no note input and output";
+    const PortLayout  layout = created->portLayout();
+    const std::string shown  = plugin.name.empty() ? plugin.id : plugin.name;
+    if (side == EffectSide::Midi && (layout.noteInputs.empty() || layout.noteOutputs.empty())) {
+        problem = "'" + shown + "' has no note input and output";
+        return {};
+    }
+    if (side == EffectSide::Audio && (layout.audioInputs.empty() || layout.audioOutputs.empty())) {
+        problem = "'" + shown + "' has no audio input and output";
         return {};
     }
     if (!created->activate(sampleRate, kMaxPluginBlockFrames)) {
@@ -661,69 +701,61 @@ std::string Session::addMidiEffect(const std::string& id, const PluginDescriptor
         return {};
     }
 
-    RackMidiEffect saved;
-    saved.name   = plugin.name.empty() ? plugin.id : plugin.name;
+    RackEffect saved;
+    saved.name   = shown;
     saved.plugin = plugin;
     const std::string base = slotIdFrom(saved.name);
-    auto taken = [&](const std::string& candidate) {
-        return std::any_of(slot->saved.midiEffects.begin(), slot->saved.midiEffects.end(),
-                           [&](const RackMidiEffect& e) { return e.id == candidate; });
+    auto taken = [&](const std::string& candidate) {   // across both lists: each names a state file
+        auto has = [&](const std::vector<RackEffect>& list) {
+            return std::any_of(list.begin(), list.end(), [&](const RackEffect& e) { return e.id == candidate; });
+        };
+        return has(slot->saved.midiEffects) || has(slot->saved.audioEffects);
     };
     saved.id = base;
     for (int n = 2; taken(saved.id); ++n) saved.id = base + "-" + std::to_string(n);
     const std::string effectId = saved.id;
 
-    const std::size_t at = std::min(index, slot->midiEffects.size());
-    slot->saved.midiEffects.insert(slot->saved.midiEffects.begin() + static_cast<std::ptrdiff_t>(at), std::move(saved));
-    slot->midiEffects.insert(slot->midiEffects.begin() + static_cast<std::ptrdiff_t>(at),
-                             Slot::MidiEffect{std::move(created), {}});
+    std::vector<RackEffect>&   savedList = savedEffects(*slot, side);
+    std::vector<Slot::Effect>& list      = loadedEffects(*slot, side);
+    const std::size_t          at        = std::min(index, list.size());
+    savedList.insert(savedList.begin() + static_cast<std::ptrdiff_t>(at), std::move(saved));
+    list.insert(list.begin() + static_cast<std::ptrdiff_t>(at), Slot::Effect{std::move(created), {}});
     graphDirty = dirty = true;
     return effectId;
 }
 
-namespace {
-
-// The index of `effect` among `slot`'s MIDI effects, or -1.
-int midiEffectIndex(const Session::Slot& slot, const std::string& effect) {
-    for (std::size_t e = 0; e < slot.saved.midiEffects.size(); ++e)
-        if (slot.saved.midiEffects[e].id == effect) return static_cast<int>(e);
-    return -1;
-}
-
-} // namespace
-
-bool Session::removeMidiEffect(const std::string& id, const std::string& effect) {
+bool Session::removeEffect(EffectSide side, const std::string& id, const std::string& effect) {
     Slot* slot = find(id);
-    const int e = slot != nullptr ? midiEffectIndex(*slot, effect) : -1;
+    const int e = slot != nullptr ? effectIndex(*slot, side, effect) : -1;
     if (e < 0) return false;
-    slot->saved.midiEffects.erase(slot->saved.midiEffects.begin() + e);
-    slot->midiEffects.erase(slot->midiEffects.begin() + e);   // the running graph holds it until flush()
+    savedEffects(*slot, side).erase(savedEffects(*slot, side).begin() + e);
+    loadedEffects(*slot, side).erase(loadedEffects(*slot, side).begin() + e);   // the running graph holds it until flush()
     graphDirty = dirty = true;
     return true;
 }
 
-bool Session::moveMidiEffect(const std::string& id, const std::string& effect, int by) {
+bool Session::moveEffect(EffectSide side, const std::string& id, const std::string& effect, int by) {
     Slot* slot = find(id);
-    const int from = slot != nullptr ? midiEffectIndex(*slot, effect) : -1;
+    const int from = slot != nullptr ? effectIndex(*slot, side, effect) : -1;
     if (from < 0) return false;
-    const int to = std::clamp(from + by, 0, static_cast<int>(slot->midiEffects.size()) - 1);
+    const int to = std::clamp(from + by, 0, static_cast<int>(loadedEffects(*slot, side).size()) - 1);
     if (to == from) return true;
     auto move = [&](auto& list) {
         auto item = std::move(list[static_cast<std::size_t>(from)]);
         list.erase(list.begin() + from);
         list.insert(list.begin() + to, std::move(item));
     };
-    move(slot->saved.midiEffects);
-    move(slot->midiEffects);
+    move(savedEffects(*slot, side));
+    move(loadedEffects(*slot, side));
     graphDirty = dirty = true;
     return true;
 }
 
-bool Session::setMidiEffectBypassed(const std::string& id, const std::string& effect, bool bypassed) {
+bool Session::setEffectBypassed(EffectSide side, const std::string& id, const std::string& effect, bool bypassed) {
     Slot* slot = find(id);
-    const int e = slot != nullptr ? midiEffectIndex(*slot, effect) : -1;
+    const int e = slot != nullptr ? effectIndex(*slot, side, effect) : -1;
     if (e < 0) return false;
-    slot->saved.midiEffects[static_cast<std::size_t>(e)].bypassed = bypassed;
+    savedEffects(*slot, side)[static_cast<std::size_t>(e)].bypassed = bypassed;
     graphDirty = dirty = true;
     return true;
 }
@@ -1253,6 +1285,11 @@ SlotConfig Session::configOf(const Slot& slot) const {
             config.midiEffects.push_back(slot.midiEffects[e].plugin);
             config.midiEffectBypassed.push_back(slot.saved.midiEffects[e].bypassed);
         }
+    for (std::size_t e = 0; e < slot.audioEffects.size() && e < slot.saved.audioEffects.size(); ++e)
+        if (slot.audioEffects[e].plugin) {   // missing: passed by; bypassed: runs, and the audio goes around it
+            config.audioEffects.push_back(slot.audioEffects[e].plugin);
+            config.audioEffectBypassed.push_back(slot.saved.audioEffects[e].bypassed);
+        }
     return config;
 }
 
@@ -1376,6 +1413,10 @@ std::vector<std::string> Session::runningProblems() {
             if (!slot.midiEffects[e].loadProblem.empty())
                 problems.push_back("slot '" + slot.saved.id + "', MIDI effect '" + slot.saved.midiEffects[e].id +
                                    "': " + slot.midiEffects[e].loadProblem + "; kept, and the row's MIDI passes it by");
+        for (std::size_t e = 0; e < slot.audioEffects.size() && e < slot.saved.audioEffects.size(); ++e)
+            if (!slot.audioEffects[e].loadProblem.empty())
+                problems.push_back("slot '" + slot.saved.id + "', audio effect '" + slot.saved.audioEffects[e].id +
+                                   "': " + slot.audioEffects[e].loadProblem + "; kept, and the row's audio passes it by");
     }
     for (const SequenceEntry& entry : sequenceList) shape.sequences.push_back(entry.sequence);
     for (const LooperEntry& entry : looperList) shape.loopers.push_back(entry.setup);

@@ -199,8 +199,16 @@ public:
     void removeMidiEffect(const std::string& id, const std::string& effect);
     void moveMidiEffect(const std::string& id, const std::string& effect, int by);
     void setMidiEffectBypassed(const std::string& id, const std::string& effect, bool bypassed);
-    void openMidiEffectEditor(const std::string& id, const std::string& effect);
-    void closeMidiEffectEditor(const std::string& id, const std::string& effect);
+    void openMidiEffectEditor(const std::string& id, const std::string& effect) { openEffectEditor(id, effect); }
+    void closeMidiEffectEditor(const std::string& id, const std::string& effect) { closeEffectEditor(id, effect); }
+    // A row's audio effects (docs/rig.md, "Audio effects on a row"), the same way.
+    void addAudioEffect(const std::string& id, const PluginDescriptor& plugin);
+    void removeAudioEffect(const std::string& id, const std::string& effect);
+    void moveAudioEffect(const std::string& id, const std::string& effect, int by);
+    void setAudioEffectBypassed(const std::string& id, const std::string& effect, bool bypassed);
+    // Either kind's editor: a row's effect ids are unique across both.
+    void openEffectEditor(const std::string& id, const std::string& effect);
+    void closeEffectEditor(const std::string& id, const std::string& effect);
 
     // A row's editor: the plugin's own, or the generic one for a plugin
     // without one (and parameters to show). openAllEditors() opens only the

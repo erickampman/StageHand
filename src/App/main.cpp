@@ -563,6 +563,11 @@ void printRack(const Session& session) {
             std::printf("      MIDI effect %zu: %s%s\n", e + 1, s.midiEffects[e].name.c_str(),
                         !loaded ? " (not loaded: passed by)" : s.midiEffects[e].bypassed ? " (bypassed)" : "");
         }
+        for (std::size_t e = 0; e < s.audioEffects.size(); ++e) {   // after it, in order
+            const bool loaded = e < slot.audioEffects.size() && slot.audioEffects[e].plugin;
+            std::printf("      audio effect %zu: %s%s\n", e + 1, s.audioEffects[e].name.c_str(),
+                        !loaded ? " (not loaded: passed by)" : s.audioEffects[e].bypassed ? " (bypassed)" : "");
+        }
     }
 }
 

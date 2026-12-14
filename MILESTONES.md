@@ -38,7 +38,7 @@
 - [ ] MIDI out: program changes at song switch, MIDI clock, click as MIDI notes
 - [ ] Looper: controllers (sustain pedal) and pitch bend in loops
 - [x] Pre-fader buses: a Pre / Post switch per bus, sends still after mute (docs/rig.md, "Pre-fader buses")
-- [ ] Audio effects on a row, after its plugin: an FX dropdown, saved in the rack (docs/rig.md, "Audio effects on a row")
+- [x] Audio effects on a row, after its plugin: an FX dropdown, saved in the rack (docs/rig.md, "Audio effects on a row")
 
 ## M4: Editor and later
 - [x] House look and feel in the rack view: brand, house slider, dropdowns, sections (docs/look.md)
@@ -52,4 +52,4 @@
 - [x] Sequence editor: horizontal scrolling by a trackpad's sideways swipe too, not only Shift+wheel, as Umpire's grid
 - [x] Buffer size and sample rate menus in the status bar, kept per machine in audio.json: the buffer applies at once on macOS (next launch on Linux), the rate at the next launch, shown in amber until then (ReleaseUMP R2-20; checked by hand on the Mac 2026-11-09)
 - [ ] Buffer size menu checked on Linux (applies at the next launch through node.force-quantum)
-- [ ] Control Links for a row's MIDI effects (EDOSpread12's EDO, Retune's Steps): a link target, Learn from its editor, and the dialog. After the 0.9.0 preview (EDOSpread12 M4, 2026-11-09)
+- [ ] Control Links for a row's MIDI and audio effects (EDOSpread12's EDO, Retune's Steps): a link target, Learn from its editor, and the dialog. After the 0.9.0 preview (EDOSpread12 M4, 2026-11-09)

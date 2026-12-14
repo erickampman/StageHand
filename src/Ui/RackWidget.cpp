@@ -954,34 +954,7 @@ void RackWidget::drawRowInput(const RowModel& row, float y) {
     region(kKeyBarX - 4.0f, y + 8.0f, sourceW, 28.0f,
            [this, row, y](const Press&) { openSourceMenu(row, kKeyBarX, y + 36.0f); });
 
-    const float fxX     = kKeyBarX - 4.0f + sourceW + 6.0f;
-    const auto  missing = std::any_of(row.midiEffects.begin(), row.midiEffects.end(),
-                                      [](const MidiEffectModel& e) { return !e.problem.empty(); });
-    std::string fxText  = "MIDI FX";
-    UiColor     fxInk   = kDim;
-    if (!row.midiEffects.empty()) {
-        fxText = row.midiEffects[0].name;
-        if (row.midiEffects.size() > 1) fxText += " +" + std::to_string(row.midiEffects.size() - 1);
-        const bool allBypassed = std::all_of(row.midiEffects.begin(), row.midiEffects.end(),
-                                             [](const MidiEffectModel& e) { return e.bypassed; });
-        fxInk = missing ? kRed : allBypassed ? kDim : kText;
-    }
-    // One effect with an editor: its own editor button, as the row's plugin has.
-    const bool  oneEditor = row.midiEffects.size() == 1 && row.midiEffects[0].hasEditor;
-    const float editW     = 24.0f;
-    const float fxBoxW    = oneEditor ? fxW - editW - 4.0f : fxW;
-    dropdown(fxX, y + 10.0f, fxBoxW, 24.0f, fxText, fxInk, 13.0f);
-    region(fxX, y + 8.0f, fxBoxW, 28.0f, [this, row, fxX, y](const Press&) { openMidiFxMenu(row, fxX, y + 36.0f); });
-    if (oneEditor) {
-        const MidiEffectModel& effect = row.midiEffects[0];
-        button(fxX + fxBoxW + 4.0f, y + 10.0f, editW, 24.0f, "E", effect.editorOpen, true, kAccent);
-        region(fxX + fxBoxW + 4.0f, y + 8.0f, editW, 28.0f, [this, id = row.id, effect = effect.id](const Press&) {
-            const RowModel* now = rowById(id);
-            if (now == nullptr || now->midiEffects.empty() || now->midiEffects[0].id != effect) return;
-            now->midiEffects[0].editorOpen ? controller.closeMidiEffectEditor(id, effect)
-                                           : controller.openMidiEffectEditor(id, effect);
-        });
-    }
+    fxDropdown(row, false, kKeyBarX - 4.0f + sourceW + 6.0f, y + 10.0f, fxW, 24.0f, "MIDI FX");
 
     button(kInputW - kPad - 36.0f, y + 13.0f, 36.0f, 18.0f, protocolText(row.sourceProtocol),
            row.sourceProtocol == SourceProtocol::Midi2, true, kAccent);
@@ -1026,7 +999,11 @@ void RackWidget::drawRowPlugin(const RowModel& row, float y) {
     const float px      = kInputW + kPad;
     const float editorX = kInputW + kPluginW - kPad - 62.0f;
     const float linkX   = editorX - 4.0f - 30.0f;   // its Control Links, beside the editor
-    const float nameW   = linkX - px - 8.0f;
+    // Its share of the period (docs/panic.md, section 9), at the end of the
+    // name's line: amber past half of it.
+    const std::string dsp   = row.state == RowState::Placeholder ? "" : "DSP " + std::to_string(row.loadPercent) + "%";
+    const float       dspW  = dsp.empty() ? 0.0f : labelWidth(dsp, 11.0f) + 8.0f;
+    const float       nameW = linkX - px - 8.0f - dspW;
     // The name: click it to type another (empty: its plugin's name again).
     if (renamingId == kRowRename + row.id) moveTextField(px - 6.0f, y + 11.0f, nameW + 6.0f, 24.0f);   // it follows the row
     region(px - 2.0f, y + 8.0f, nameW, 26.0f,
@@ -1034,11 +1011,16 @@ void RackWidget::drawRowPlugin(const RowModel& row, float y) {
     save();
     scissor(px, y, nameW, kRowH);
     label(px, y + 23.0f, row.name, 16.0f, kText);
-    // The plugin, with a menu's arrow: click it to replace the plugin.
+    restore();
+    // The plugin, with a menu's arrow: click it to replace the plugin. Its
+    // line is the name's, without the DSP readout.
+    const float       detailW = nameW + dspW;
     const bool        missing = row.state == RowState::Placeholder;
     const std::string detail  = missing ? "not loaded: " + row.problem
                                         : row.pluginName + (row.vendor.empty() ? "" : " - " + row.vendor);
-    const float cx = std::min(px + labelWidth(detail, 12.0f) + 9.0f, px + nameW - 6.0f), cy = y + 44.0f;
+    const float cx = std::min(px + labelWidth(detail, 12.0f) + 9.0f, px + detailW - 6.0f), cy = y + 44.0f;
+    save();
+    scissor(px, y, detailW, kRowH);
     save();
     scissor(px, y, cx - 7.0f - px, kRowH);   // a long one is cut short of its arrow
     label(px, y + 44.0f, detail, 12.0f, missing ? kRed : kDim);
@@ -1055,18 +1037,20 @@ void RackWidget::drawRowPlugin(const RowModel& row, float y) {
            [this, row, px, y](const Press&) { openReplaceMenu(row, px, y + 56.0f); });
 
 
+    if (!dsp.empty())
+        label(linkX - 6.0f, y + 23.0f, dsp, 11.0f, row.loadPercent > 50 ? kAmber : kDim, ALIGN_RIGHT | ALIGN_MIDDLE);
+
+    // Its Control Links and Editor, over its audio effects (docs/rig.md,
+    // "Audio effects on a row"), as the sends are stacked A over B.
     LinkPlace place;
     place.row = row.id;
-    linkButton(place, linkX, y + 19.0f, 30.0f, 26.0f);
-    button(editorX, y + 19.0f, 62.0f, 26.0f, "Editor", row.editorOpen, row.hasEditor, kAccent);
-    // Its share of the period (docs/panic.md, section 9): amber past half of it.
-    if (row.state != RowState::Placeholder)
-        label(editorX + 31.0f, y + 55.0f, "DSP " + std::to_string(row.loadPercent) + "%", 11.0f,
-              row.loadPercent > 50 ? kAmber : kDim, ALIGN_CENTER | ALIGN_MIDDLE);
+    linkButton(place, linkX, y + 6.0f, 30.0f, 24.0f);
+    button(editorX, y + 6.0f, 62.0f, 24.0f, "Editor", row.editorOpen, row.hasEditor, kAccent);
     if (row.hasEditor)
-        region(editorX, y + 19.0f, 62.0f, 26.0f, [this, id = row.id](const Press&) {
+        region(editorX, y + 6.0f, 62.0f, 24.0f, [this, id = row.id](const Press&) {
             if (const RowModel* now = rowById(id)) now->editorOpen ? controller.closeEditor(id) : controller.openEditor(id);
         });
+    fxDropdown(row, true, linkX, y + 34.0f, editorX + 62.0f - linkX, 24.0f, "FX");
 }
 
 // Output: mute, gain fader over the meters, clip light, gain and output text.
@@ -2325,8 +2309,8 @@ void RackWidget::openPluginMenu(float x, float y, const std::string& title,
     if (!none.empty()) m.items.push_back(MenuItem{none, [chosen] { chosen(PluginDescriptor{}); }, false, false});
 
     // Instruments first, then other plugins (note effects), each by name. Audio
-    // effects are listed after them, greyed: a row gives its plugin no audio,
-    // so they wait for the rig's buses (docs/rig.md).
+    // effects are listed after them, greyed: they go in a row's FX, after its
+    // instrument, or on the rig's buses (docs/rig.md).
     std::vector<PluginDescriptor> plugins = controller.availablePlugins();   // scans once; may take a moment
     std::stable_sort(plugins.begin(), plugins.end(), [](const PluginDescriptor& a, const PluginDescriptor& b) {
         return a.name < b.name;
@@ -2348,66 +2332,111 @@ void RackWidget::openPluginMenu(float x, float y, const std::string& title,
     section(PluginKind::Instrument, "Instruments", true);
     if (!instrumentsOnly) {
         section(PluginKind::Other, "Other (note effects): add one from a row's MIDI FX", false);
-        section(PluginKind::Effect, "Effects (for the rig's buses, below the rows)", false);
+        section(PluginKind::Effect, "Effects: add one from a row's FX, or on a bus", false);
     }
     if (m.items.empty()) m.items.push_back(MenuItem{instrumentsOnly ? "No CLAP instruments found" : "No CLAP plugins found", {}, false, false});
     openMenu(std::move(m));
 }
 
-void RackWidget::openMidiFxMenu(const RowModel& row, float x, float y) {
+void RackWidget::fxDropdown(const RowModel& row, bool audio, float x, float y, float w, float h, const char* empty) {
+    const std::vector<EffectModel>& effects = audio ? row.audioEffects : row.midiEffects;
+    const bool  missing = std::any_of(effects.begin(), effects.end(), [](const EffectModel& e) { return !e.problem.empty(); });
+    std::string text    = empty;
+    UiColor     ink     = kDim;
+    if (!effects.empty()) {
+        text = effects[0].name;
+        if (effects.size() > 1) text += " +" + std::to_string(effects.size() - 1);
+        const bool allBypassed = std::all_of(effects.begin(), effects.end(), [](const EffectModel& e) { return e.bypassed; });
+        ink = missing ? kRed : allBypassed ? kDim : kText;
+    }
+    // One effect with an editor: its own editor button, as the row's plugin has.
+    const bool  oneEditor = effects.size() == 1 && effects[0].hasEditor;
+    const float editW     = 24.0f;
+    const float boxW      = oneEditor ? w - editW - 4.0f : w;
+    dropdown(x, y, boxW, h, text, ink, 13.0f);
+    region(x, y - 2.0f, boxW, h + 4.0f, [this, row, audio, x, y, h](const Press&) { openFxMenu(row, audio, x, y + h + 2.0f); });
+    if (!oneEditor) return;
+    button(x + boxW + 4.0f, y, editW, h, "E", effects[0].editorOpen, true, kAccent);
+    region(x + boxW + 4.0f, y - 2.0f, editW, h + 4.0f, [this, id = row.id, audio, effect = effects[0].id](const Press&) {
+        const RowModel* now = rowById(id);
+        if (now == nullptr) return;
+        const std::vector<EffectModel>& list = audio ? now->audioEffects : now->midiEffects;
+        if (list.empty() || list[0].id != effect) return;
+        list[0].editorOpen ? controller.closeEffectEditor(id, effect) : controller.openEffectEditor(id, effect);
+    });
+}
+
+void RackWidget::openFxMenu(const RowModel& row, bool audio, float x, float y) {
+    const std::vector<EffectModel>& effects = audio ? row.audioEffects : row.midiEffects;
+    const char* const               kind    = audio ? "audio" : "MIDI";
     Menu m;
     m.w     = 260.0f;
     m.x     = std::min(x, width() - m.w - 8.0f);
     m.y     = y;
-    m.title = row.name + ": MIDI effects, in order";
+    m.title = row.name + ": " + kind + " effects, in order";
     const std::string id = row.id;
-    for (std::size_t e = 0; e < row.midiEffects.size(); ++e) {
-        const MidiEffectModel& effect = row.midiEffects[e];
-        const std::string      fx     = effect.id;
+    for (std::size_t e = 0; e < effects.size(); ++e) {
+        const EffectModel& effect = effects[e];
+        const std::string  fx     = effect.id;
         m.items.push_back(MenuItem{std::to_string(e + 1) + ". " + effect.name +
                                        (effect.problem.empty() ? "" : " (not loaded: passed by)"),
                                    {}, false, false, !effect.problem.empty()});
         m.items.push_back(MenuItem{"     Editor",
                                    effect.hasEditor ? std::function<void()>{[this, id, fx, open = effect.editorOpen] {
-                                       open ? controller.closeMidiEffectEditor(id, fx) : controller.openMidiEffectEditor(id, fx);
+                                       open ? controller.closeEffectEditor(id, fx) : controller.openEffectEditor(id, fx);
                                    }}
                                                     : std::function<void()>{},
                                    effect.editorOpen, false});
         if (effect.problem.empty())
-            m.items.push_back(MenuItem{"     Bypass", [this, id, fx, on = effect.bypassed] {
-                                           controller.setMidiEffectBypassed(id, fx, !on);
+            m.items.push_back(MenuItem{"     Bypass", [this, id, fx, audio, on = effect.bypassed] {
+                                           audio ? controller.setAudioEffectBypassed(id, fx, !on)
+                                                 : controller.setMidiEffectBypassed(id, fx, !on);
                                        },
                                        effect.bypassed, false});
         if (e > 0)
-            m.items.push_back(MenuItem{"     Move up", [this, id, fx] { controller.moveMidiEffect(id, fx, -1); }, false, false});
-        if (e + 1 < row.midiEffects.size())
-            m.items.push_back(MenuItem{"     Move down", [this, id, fx] { controller.moveMidiEffect(id, fx, 1); }, false, false});
-        m.items.push_back(MenuItem{"     Remove", [this, id, fx] { controller.removeMidiEffect(id, fx); }, false, true});
+            m.items.push_back(MenuItem{"     Move up", [this, id, fx, audio] {
+                                           audio ? controller.moveAudioEffect(id, fx, -1) : controller.moveMidiEffect(id, fx, -1);
+                                       }, false, false});
+        if (e + 1 < effects.size())
+            m.items.push_back(MenuItem{"     Move down", [this, id, fx, audio] {
+                                           audio ? controller.moveAudioEffect(id, fx, 1) : controller.moveMidiEffect(id, fx, 1);
+                                       }, false, false});
+        m.items.push_back(MenuItem{"     Remove", [this, id, fx, audio] {
+                                       audio ? controller.removeAudioEffect(id, fx) : controller.removeMidiEffect(id, fx);
+                                   }, false, true});
     }
     if (row.state == RowState::Placeholder)
-        m.items.push_back(MenuItem{"Add a MIDI effect (the row's plugin isn't loaded)", {}, false, false});
+        m.items.push_back(MenuItem{std::string("Add ") + (audio ? "an audio" : "a MIDI") + " effect (the row's plugin isn't loaded)",
+                                   {}, false, false});
     else
-        m.items.push_back(MenuItem{"Add a MIDI effect...", [this, id, x, y] { openNoteEffectMenu(id, x, y); }, false, false});
+        m.items.push_back(MenuItem{std::string("Add ") + (audio ? "an audio" : "a MIDI") + " effect...",
+                                   [this, id, audio, x, y] { openAddEffectMenu(id, audio, x, y); }, false, false});
     openMenu(std::move(m));
 }
 
-void RackWidget::openNoteEffectMenu(const std::string& rowId, float x, float y) {
+void RackWidget::openAddEffectMenu(const std::string& rowId, bool audio, float x, float y) {
     Menu m;
     m.w     = 360.0f;
     m.x     = std::min(x, width() - m.w - 8.0f);
     m.y     = y;
     const RowModel* row = rowById(rowId);
-    m.title = "Add a MIDI effect" + (row != nullptr ? " to " + row->name : std::string{}) + " (after the others)";
+    m.title = std::string("Add ") + (audio ? "an audio" : "a MIDI") + " effect" +
+              (row != nullptr ? " to " + row->name : std::string{}) + " (after the others)";
     std::vector<PluginDescriptor> plugins = controller.availablePlugins();   // scans once; may take a moment
     std::stable_sort(plugins.begin(), plugins.end(), [](const PluginDescriptor& a, const PluginDescriptor& b) {
         return a.name < b.name;
     });
+    const PluginKind wanted = audio ? PluginKind::Effect : PluginKind::Other;
     for (const PluginDescriptor& plugin : plugins) {
-        if (plugin.kind != PluginKind::Other) continue;
+        if (plugin.kind != wanted) continue;
         m.items.push_back(MenuItem{plugin.name + (plugin.vendor.empty() ? "" : "  -  " + plugin.vendor),
-                                   [this, rowId, plugin] { controller.addMidiEffect(rowId, plugin); }, false, false});
+                                   [this, rowId, plugin, audio] {
+                                       audio ? controller.addAudioEffect(rowId, plugin) : controller.addMidiEffect(rowId, plugin);
+                                   },
+                                   false, false});
     }
-    if (m.items.empty()) m.items.push_back(MenuItem{"No CLAP note effects found", {}, false, false});
+    if (m.items.empty())
+        m.items.push_back(MenuItem{audio ? "No CLAP audio effects found" : "No CLAP note effects found", {}, false, false});
     openMenu(std::move(m));
 }
 

@@ -27,6 +27,13 @@ public:
     std::unique_ptr<HostedPlugin> create(const PluginDescriptor& desc, HostServices&) override {
         for (const PluginDescriptor& d : installed)
             if (d.id == desc.id && d.path == desc.path) {
+                if (audioEffects.count(d.id) != 0) {   // an audio effect: doubles its input
+                    auto effect    = std::make_unique<FakeEffect>(2.0f);
+                    effect->desc   = d;
+                    effect->editor = withEditor.count(d.id) != 0;
+                    createdAudio[d.id] = effect.get();
+                    return effect;
+                }
                 if (noteEffects.count(d.id) != 0) {   // a note effect: +1 semitone
                     auto effect    = std::make_unique<FakeNoteEffect>(1);
                     effect->desc   = d;
@@ -54,6 +61,8 @@ public:
     std::set<std::string>               noteEffects;  // plugin ids that are note effects (FakeNoteEffect)
     std::map<std::string, std::vector<ParameterInfo>> params;   // by plugin id: its instances' parameters()
     std::map<std::string, FakeNoteEffect*> createdEffects;   // the last of each
+    std::set<std::string>               audioEffects; // plugin ids that are audio effects (FakeEffect, x2)
+    std::map<std::string, FakeEffect*>  createdAudio;  // the last of each
     int                                 scans = 0;
 };
 

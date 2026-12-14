@@ -688,6 +688,8 @@ void Engine::adoptPendingGraph() noexcept {
             if (slot.plugin && !next->contains(slot.plugin.get())) slot.plugin->stopProcessing();
             for (const auto& effect : slot.midiEffects)   // a MIDI effect that left (or moved off) its row
                 if (!next->contains(effect.get())) effect->stopProcessing();
+            for (const auto& effect : slot.audioEffects)   // and an audio effect
+                if (!next->contains(effect.get())) effect->stopProcessing();
         }
         for (const BusConfig& bus : currentGraph->busConfigs)   // and effects that left the rig
             for (const auto& effect : bus.effects)
@@ -881,6 +883,7 @@ void Engine::routeMidi(const AudioCallbackContext& ctx) noexcept {
     for (EngineGraph::SlotState& state : currentGraph->states) {
         state.eventCount = 0;
         for (EngineGraph::EffectState& effect : state.effects) effect.paramCount = 0;
+        for (EngineGraph::SlotState::AudioStage& stage : state.audioStages) stage.paramCount = 0;
     }
     for (EngineGraph::BusState& bus : currentGraph->busStates)
         for (EngineGraph::BusState::Stage& stage : bus.stages) stage.eventCount = 0;
@@ -966,6 +969,7 @@ void Engine::silence(const AudioCallbackContext& ctx, std::uint32_t offset) noex
             for (const SlotConfig& config : currentGraph->configs) {
                 if (config.plugin) config.plugin->reset();
                 for (const auto& effect : config.midiEffects) effect->reset();
+                for (const auto& effect : config.audioEffects) effect->reset();   // a runaway delay too
             }
             for (const BusConfig& bus : currentGraph->busConfigs)
                 for (const auto& effect : bus.effects)
@@ -1082,6 +1086,9 @@ void Engine::appendParameter(const HostedPlugin* plugin, const Event& event) noe
         if (config.plugin.get() == plugin) add(state.events, state.eventCount);
         for (std::size_t e = 0; e < config.midiEffects.size(); ++e)
             if (config.midiEffects[e].get() == plugin) add(state.effects[e].params, state.effects[e].paramCount);
+        for (std::size_t e = 0; e < config.audioEffects.size(); ++e)   // or one of its audio effects
+            if (config.audioEffects[e].get() == plugin)
+                add(state.audioStages[e].params, state.audioStages[e].paramCount);
     }
     for (std::size_t b = 0; b < currentGraph->busConfigs.size(); ++b)   // or a bus effect's
         for (std::size_t e = 0; e < BusConfig::kEffects; ++e) {
@@ -1327,6 +1334,7 @@ void Engine::runSlots(const AudioCallbackContext& ctx) noexcept {
             state.cursor    = 0;
             state.processNs = 0;
             for (EngineGraph::EffectState& effect : state.effects) effect.paramCursor = 0;
+            for (EngineGraph::SlotState::AudioStage& stage : state.audioStages) stage.paramCursor = 0;
             if (state.eventCount != 0)
                 currentGraph->configs[i].runtime->midiEvents.fetch_add(state.eventCount, std::memory_order_relaxed);
         }
@@ -1359,6 +1367,7 @@ void Engine::runSlots(const AudioCallbackContext& ctx) noexcept {
                 auto stopRow = [&] {
                     for (const auto& effect : config.midiEffects) effect->stopProcessing();
                     config.plugin->stopProcessing();
+                    for (const auto& effect : config.audioEffects) effect->stopProcessing();
                 };
 
                 ProcessContext pc;
@@ -1374,6 +1383,7 @@ void Engine::runSlots(const AudioCallbackContext& ctx) noexcept {
                 pc.eventsOut            = &feedback;
                 feedback.plugin         = config.plugin.get();
                 config.plugin->process(pc);
+                runAudioEffects(i, pc.time, chunkStart, chunk);   // after it, in series
                 state.processNs += nowNanoseconds() - start;
                 if (runtime.suspended) {   // run only for its events (a controller, a note-off), and unheard
                     stopRow();
@@ -1387,11 +1397,11 @@ void Engine::runSlots(const AudioCallbackContext& ctx) noexcept {
                 auto destination = [&](std::uint32_t out) {
                     return out < outputs ? ctx.output.channels[out] + chunkStart : nullptr;
                 };
-                for (std::uint32_t c = 0; c < state.audioChannels; ++c)
-                    runtime.meter.add(c, mixInto(destination(config.firstOutput + c), state.channels[c], chunk,
+                for (std::uint32_t c = 0; c < state.outputChannels; ++c)
+                    runtime.meter.add(c, mixInto(destination(config.firstOutput + c), state.output[c], chunk,
                                                  gains, constant));
-                if (state.audioChannels == 1) {   // mono feeds two outputs and shows on both meters
-                    runtime.meter.add(1, mixInto(destination(config.firstOutput + 1), state.channels[0], chunk,
+                if (state.outputChannels == 1) {   // mono feeds two outputs and shows on both meters
+                    runtime.meter.add(1, mixInto(destination(config.firstOutput + 1), state.output[0], chunk,
                                                  gains, constant));
                 }
 
@@ -1422,15 +1432,15 @@ void Engine::runSlots(const AudioCallbackContext& ctx) noexcept {
                         continue;   // a muted slot sends nothing
                     }
                     EngineGraph::BusState& bus = currentGraph->busStates[b];
-                    for (std::uint32_t c = 0; c < 2 && state.audioChannels > 0; ++c)   // mono feeds both sides
-                        mixInto(bus.inputChannels[c], state.channels[std::min(c, state.audioChannels - 1)], chunk,
+                    for (std::uint32_t c = 0; c < 2 && state.outputChannels > 0; ++c)   // mono feeds both sides
+                        mixInto(bus.inputChannels[c], state.output[std::min(c, state.outputChannels - 1)], chunk,
                                 combined, level);
                 }
 
-                auto ownPeak = [&] {   // its own output, before the gain
+                auto ownPeak = [&] {   // its own output (after its audio effects), before the gain
                     float peak = 0.0f;
-                    for (std::uint32_t c = 0; c < state.audioChannels; ++c)
-                        for (std::uint32_t f = 0; f < chunk; ++f) peak = std::max(peak, std::fabs(state.channels[c][f]));
+                    for (std::uint32_t c = 0; c < state.outputChannels; ++c)
+                        for (std::uint32_t f = 0; f < chunk; ++f) peak = std::max(peak, std::fabs(state.output[c][f]));
                     return peak;
                 };
                 if (runtime.muteApplied && runtime.gain.settledAt(0.0f)) {
@@ -1564,6 +1574,28 @@ EventBlock Engine::addRetuneResets(std::size_t slot, EventBlock input, std::uint
     if (runtime.retunedCount == 0) runtime.resetAt = SlotRuntime::kNoReset;
     else runtime.resetAt = 0;   // the rest from the next chunk on
     return EventBlock{out.data(), n};
+}
+
+void Engine::runAudioEffects(std::size_t slot, const TimeInfo& time, std::uint32_t chunkStart,
+                             std::uint32_t chunk) noexcept {
+    const SlotConfig&       config = currentGraph->configs[slot];
+    EngineGraph::SlotState& state  = currentGraph->states[slot];
+    for (std::size_t e = 0; e < config.audioEffects.size(); ++e) {
+        EngineGraph::SlotState::AudioStage& stage = state.audioStages[e];
+        const std::uint32_t                 first = stage.paramCursor;   // this chunk's, rebased to its start
+        while (stage.paramCursor < stage.paramCount && stage.params[stage.paramCursor].sampleOffset < chunkStart + chunk)
+            stage.params[stage.paramCursor++].sampleOffset -= chunkStart;
+        ProcessContext pc;
+        pc.frameCount   = chunk;
+        pc.time         = time;
+        pc.audioIn      = ConstAudioBuffer{stage.in.data(), static_cast<std::uint32_t>(stage.in.size()), chunk};
+        pc.audioOut     = AudioBuffer{stage.out.data(), static_cast<std::uint32_t>(stage.out.size()), chunk};
+        pc.eventsIn     = EventBlock{stage.params.data() + first, stage.paramCursor - first};
+        pc.eventsOut    = &feedback;
+        feedback.plugin = config.audioEffects[e].get();
+        config.audioEffects[e]->process(pc);
+    }
+    feedback.plugin = nullptr;
 }
 
 EventBlock Engine::runMidiEffects(std::size_t slot, const TimeInfo& time, std::uint32_t chunkStart,

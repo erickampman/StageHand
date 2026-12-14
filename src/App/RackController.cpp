@@ -124,12 +124,15 @@ void RackController::service() {
     engine.collect();
     for (const Session::Slot& slot : session.slots()) {
         if (slot.plugin) slot.plugin->idle();
-        for (const Session::Slot::MidiEffect& effect : slot.midiEffects)
+        for (const Session::Slot::Effect& effect : slot.midiEffects)
+            if (effect.plugin) effect.plugin->idle();
+        for (const Session::Slot::Effect& effect : slot.audioEffects)
             if (effect.plugin) effect.plugin->idle();
     }
     for (const SlotConfig& slot : session.drainingSlots()) {
         slot.plugin->idle();
         for (const auto& effect : slot.midiEffects) effect->idle();
+        for (const auto& effect : slot.audioEffects) effect->idle();
     }
     if (session.hasRig())   // the rig's effects too
         for (const auto& bus : session.rig().effects)
@@ -339,26 +342,31 @@ RowModel RackController::rowFor(const Session::Slot& slot, double now, double dt
     row.protocolWarning = row.sourceProtocol == SourceProtocol::Midi2 && cache.dialects != 0 &&
                           (cache.dialects & NoteDialect::Midi2) == 0;
     row.filter          = saved.filter;
-    for (std::size_t e = 0; e < saved.midiEffects.size(); ++e) {
-        const RackMidiEffect& effect = saved.midiEffects[e];
-        const auto&           loaded = e < slot.midiEffects.size() ? slot.midiEffects[e] : Session::Slot::MidiEffect{};
-        MidiEffectModel       model;
-        model.id        = effect.id;
-        model.name      = effect.name.empty() ? effect.id : effect.name;
-        model.problem   = loaded.plugin || !slot.plugin ? std::string{} : loaded.loadProblem;
-        model.bypassed  = effect.bypassed;
-        model.hasEditor = loaded.plugin && editable(*loaded.plugin);
-        const auto open = editors.find(saved.id + "/" + effect.id);
-        model.editorOpen = open != editors.end() && open->second->isOpen();
-        if (model.editorOpen && loaded.plugin) {   // a bypass, or the row renamed, shows in its title
-            const std::string title = midiEffectTitle(saved.name, loaded.plugin->descriptor().name, effect.bypassed);
-            if (open->second->title != title) {
-                open->second->setTitle(title);
-                open->second->title = title;
+    auto effectModels = [&](const std::vector<RackEffect>& savedList, const std::vector<Session::Slot::Effect>& list,
+                            std::vector<EffectModel>& into) {
+        for (std::size_t e = 0; e < savedList.size(); ++e) {
+            const RackEffect& effect = savedList[e];
+            const auto&       loaded = e < list.size() ? list[e] : Session::Slot::Effect{};
+            EffectModel       model;
+            model.id        = effect.id;
+            model.name      = effect.name.empty() ? effect.id : effect.name;
+            model.problem   = loaded.plugin || !slot.plugin ? std::string{} : loaded.loadProblem;
+            model.bypassed  = effect.bypassed;
+            model.hasEditor = loaded.plugin && editable(*loaded.plugin);
+            const auto open = editors.find(saved.id + "/" + effect.id);
+            model.editorOpen = open != editors.end() && open->second->isOpen();
+            if (model.editorOpen && loaded.plugin) {   // a bypass, or the row renamed, shows in its title
+                const std::string title = midiEffectTitle(saved.name, loaded.plugin->descriptor().name, effect.bypassed);
+                if (open->second->title != title) {
+                    open->second->setTitle(title);
+                    open->second->title = title;
+                }
             }
+            into.push_back(std::move(model));
         }
-        row.midiEffects.push_back(std::move(model));
-    }
+    };
+    effectModels(saved.midiEffects, slot.midiEffects, row.midiEffects);
+    effectModels(saved.audioEffects, slot.audioEffects, row.audioEffects);
 
     row.gainDb      = saved.gainDb;
     row.muted       = saved.muted;
@@ -1447,31 +1455,55 @@ void RackController::setMidiEffectBypassed(const std::string& id, const std::str
     session.setMidiEffectBypassed(id, effect, bypassed);
 }
 
-// A MIDI effect's editor window: "<row> - <effect> (StageHand)", with "(bypassed)" while the row's
-// MIDI goes around it, since the plugin itself can't tell.
+// A MIDI or audio effect's editor window: "<row> - <effect> (StageHand)", with "(bypassed)" while the
+// row's MIDI (or audio) goes around it, since the plugin itself can't tell.
 std::string RackController::midiEffectTitle(const std::string& row, const std::string& effect, bool bypassed) {
     return row + " - " + effect + (bypassed ? " (bypassed)" : "") + " (StageHand)";
 }
 
-void RackController::openMidiEffectEditor(const std::string& id, const std::string& effect) {
+void RackController::addAudioEffect(const std::string& id, const PluginDescriptor& plugin) {
+    const Session::Slot* slot = session.slot(id);
+    if (slot == nullptr) return;
+    std::string problem;
+    if (session.addAudioEffect(id, plugin, slot->audioEffects.size(), problem).empty())
+        notice("Can't add " + (plugin.name.empty() ? plugin.id : plugin.name) + " to " + slot->saved.name + ": " + problem);
+}
+
+void RackController::removeAudioEffect(const std::string& id, const std::string& effect) {
+    closeEffectEditor(id, effect);
+    session.removeAudioEffect(id, effect);
+}
+
+void RackController::moveAudioEffect(const std::string& id, const std::string& effect, int by) {
+    session.moveAudioEffect(id, effect, by);
+}
+
+void RackController::setAudioEffectBypassed(const std::string& id, const std::string& effect, bool bypassed) {
+    session.setAudioEffectBypassed(id, effect, bypassed);
+}
+
+void RackController::openEffectEditor(const std::string& id, const std::string& effect) {
     const Session::Slot* slot = session.slot(id);
     if (slot == nullptr) return;
     const std::string key = id + "/" + effect;
     if (const auto it = editors.find(key); it != editors.end() && it->second->isOpen()) return;
-    for (std::size_t e = 0; e < slot->saved.midiEffects.size() && e < slot->midiEffects.size(); ++e) {
-        const auto& plugin = slot->midiEffects[e].plugin;
-        if (slot->saved.midiEffects[e].id != effect || !plugin) continue;
-        const std::string title =
-            midiEffectTitle(slot->saved.name, plugin->descriptor().name, slot->saved.midiEffects[e].bypassed);
-        if (std::unique_ptr<EditorHandle> editor = openAnyEditor(*plugin, title)) {
-            editor->title = title;
-            editors[key]  = std::move(editor);
+    auto open = [&](const std::vector<RackEffect>& saved, const std::vector<Session::Slot::Effect>& list) {
+        for (std::size_t e = 0; e < saved.size() && e < list.size(); ++e) {
+            const auto& plugin = list[e].plugin;
+            if (saved[e].id != effect || !plugin) continue;
+            const std::string title = midiEffectTitle(slot->saved.name, plugin->descriptor().name, saved[e].bypassed);
+            if (std::unique_ptr<EditorHandle> editor = openAnyEditor(*plugin, title)) {
+                editor->title = title;
+                editors[key]  = std::move(editor);
+            }
+            return true;
         }
-        return;
-    }
+        return false;
+    };
+    if (!open(slot->saved.midiEffects, slot->midiEffects)) open(slot->saved.audioEffects, slot->audioEffects);
 }
 
-void RackController::closeMidiEffectEditor(const std::string& id, const std::string& effect) {
+void RackController::closeEffectEditor(const std::string& id, const std::string& effect) {
     editors.erase(id + "/" + effect);
 }
 

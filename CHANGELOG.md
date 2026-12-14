@@ -7,6 +7,10 @@ All notable changes to StageHand. Versions follow the git tags; the format is
 
 ### Added
 
+- Audio effects on a row: an **FX** menu under each row's Editor runs CLAP audio effects after
+  its plugin, in order, before its fader, meter and sends. Editor, Bypass, Move and Remove as in
+  MIDI FX. Saved in the rack (`"audioEffects"`). A row's DSP share moves to the end of its name's
+  line. A second Panic resets them too.
 - Pre-fader buses: **Post / Pre** on each bus strip, under the rows' sends. A Pre bus takes the
   rows' sends before their faders (a muted row still sends nothing), so a fader sets only the
   dry sound. A row's send to a Pre bus shows "pre". Saved in the rig (`"preFader"`); switching
