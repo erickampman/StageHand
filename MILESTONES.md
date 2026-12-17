@@ -51,5 +51,8 @@
 - [ ] Undo for rack edits. After the 0.9.0 preview (a known gap in the README)
 - [x] Sequence editor: horizontal scrolling by a trackpad's sideways swipe too, not only Shift+wheel, as Umpire's grid
 - [x] Buffer size and sample rate menus in the status bar, kept per machine in audio.json: the buffer applies at once on macOS (next launch on Linux), the rate at the next launch, shown in amber until then (ReleaseUMP R2-20; checked by hand on the Mac 2026-11-09)
-- [ ] Buffer size menu checked on Linux (applies at the next launch through node.force-quantum)
+- [x] Buffer size menu checked on Linux (applies at the next launch through node.force-quantum; checked by hand 2026-12-17: the status bar, pw-top's QUANT and `--quantum` agree)
+- [x] The 0.9.3 changes checked on Linux (2026-12-17, Ubuntu 24.04 under `pw-jack`): audio effects on a row, Pre-fader buses, the tempo in compound meters (a synced LSP delay reads 180 in 6/8 at 120) and the looper pass. Two left open, below
+- [ ] A second Panic cutting a row effect's tail: DragonflyPlateReverb's tail rings on through a quick second Panic. Check with an effect of our own before deciding whether it's StageHand or the effect
+- [ ] The click on a second output on Linux: untested, for want of a second device (a null sink isn't offered, as only physical ports are listed). Check with a USB audio adapter: playing there and not on the mains, then unplugging (amber ⋮, "Silent: its output isn't connected", no repeated messages) and plugging back in
 - [ ] Control Links for a row's MIDI and audio effects (EDOSpread12's EDO, Retune's Steps): a link target, Learn from its editor, and the dialog. After the 0.9.0 preview (EDOSpread12 M4, 2026-11-09)
