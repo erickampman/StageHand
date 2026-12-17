@@ -769,7 +769,14 @@ struct FakeRouting final : AuxRouting {
     std::string                 connected;   // "" = nowhere
     bool                        changed = false;
     std::vector<PlaybackDevice> playbackDevices() override { return devices; }
+    bool                        refuse   = false;   // connects fail (a join that won't come up)
+    int                         attempts = 0;
     bool connectAux(const PlaybackDevice& d) override {
+        ++attempts;
+        if (refuse) {
+            changed = true;   // as on macOS: the private aggregate came and went
+            return false;
+        }
         connected = d.name;
         return true;
     }
@@ -857,6 +864,44 @@ void testClickRouting() {
     controller.setClickOutput("");
     controller.setClick(true);
     CHECK(routing.connected.empty() && rig.session->clickOutput().empty());
+}
+
+// A connect that fails is tried again only when the devices really change:
+// on macOS the failed join's own aggregate is a device change, which looped.
+void testClickRetryAfterFailure() {
+    FakeRouting routing;
+    routing.devices = {PlaybackDevice{"MacBook Pro Speakers", {"1", "2"}},
+                       PlaybackDevice{"Multi-Output Device", {"1", "2"}}};
+    routing.main    = "Multi-Output Device";
+    routing.refuse  = true;
+    Rig  rig;
+    Rack rack;
+    rack.metronome.click       = true;
+    rack.metronome.clickOutput = "MacBook Pro Speakers";
+    Session::LoadReport report;
+    rig.session->load(rack, 48000.0, report);
+    RackController::Config config = rig.config();
+    config.clickRouting           = &routing;
+    RackController       controller(*rig.session, *rig.engine, rig.midi, rig.factory, config);
+    const RackViewModel& view = controller.view();
+    CHECK(routing.attempts == 1 && !view.transport.clickConnected);
+    CHECK(controller.takeNotices().size() == 1);   // couldn't connect
+    for (int i = 0; i < 5; ++i) controller.tick(1.0 + 0.1 * i);
+    CHECK(routing.attempts == 1 && controller.takeNotices().empty());   // no loop
+
+    // Choosing the output again is a real try.
+    controller.setClickOutput("MacBook Pro Speakers");
+    CHECK(routing.attempts == 2);
+    controller.takeNotices();
+    controller.tick(2.0);
+    CHECK(routing.attempts == 2);
+
+    // A device plugged in: tried once more, and it connects now.
+    routing.refuse = false;
+    routing.devices.push_back(PlaybackDevice{"Scarlett 2i2", {"1", "2"}});
+    routing.changed = true;
+    controller.tick(2.1);
+    CHECK(routing.attempts == 3 && routing.connected == "MacBook Pro Speakers" && view.transport.clickConnected);
 }
 
 // Renaming a sequence: trimmed, never empty, at most 64 bytes (cut on a
@@ -2610,6 +2655,7 @@ int main() {
     testTransportControls();
     testFindPlaybackDevice();
     testClickRouting();
+    testClickRetryAfterFailure();
     testRenameSequence();
     testRenameRow();
     testSetlist();

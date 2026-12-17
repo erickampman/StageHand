@@ -29,6 +29,13 @@ All notable changes to StageHand. Versions follow the git tags; the format is
   Racks saved before in a compound meter keep their number, so they play 1.5 times faster;
   in 7/8 or 5/8 the number now counts eighths, in 2/2 halves.
 
+### Fixed
+
+- macOS: a click output that couldn't be joined to the main output (say the mains are on a
+  Multi-Output Device) was tried again and again: repeated console lines, the window held up to
+  half a second each time, and the audio restarted. It is now tried again only when the audio
+  devices really change, or when the click's output is chosen again.
+
 ## [0.9.2] - 2026-12-08
 
 No changes; released with the other products at 0.9.2.

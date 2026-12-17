@@ -582,7 +582,10 @@ private:
     void           setMetronome(const MetronomeSettings& settings);
     // Connect the click to its saved output, if it's on and the device is
     // there; `report`: say so when it isn't (once, until it connects).
-    void           routeClick(bool report);
+    // `hotPlug`: called because the device list changed; a connect that failed
+    // isn't tried again until the list really differs (a failed join on macOS
+    // makes and destroys a private aggregate, itself a change: it would loop).
+    void           routeClick(bool report, bool hotPlug = false);
     void           buildDock(double now);
     void           buildRig(double now, double dt);   // model.rig
     void           finishLearn(const Engine::Learned& learned);
@@ -666,6 +669,8 @@ private:
     std::uint64_t                                         generation = 0;  // rackGeneration()
     std::string                                           clickDevice;     // connected to; "" = nowhere
     bool                                                  clickMissing = false;
+    std::string                                           clickFailedOn;     // the device a connect last failed on
+    std::string                                           clickFailedList;   // the devices then (routeClick)
     std::vector<std::string>                              deviceNames;     // playback devices, for the menu
     bool                                                  scanned  = false;
     double                                                lastTick = -1.0;

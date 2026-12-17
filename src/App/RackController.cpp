@@ -214,7 +214,7 @@ void RackController::tick(double now) {
     transport.learningAction       = learningAction;
     transport.startOnNote          = settings.startOnNote ? sourceLabel(settings.startOnNoteSource) : std::string{};
     transport.startOnNoteConnected = session.startOnNoteIssue().empty();
-    if (config.clickRouting != nullptr && config.clickRouting->takeDevicesChanged()) routeClick(true);   // hot-plug
+    if (config.clickRouting != nullptr && config.clickRouting->takeDevicesChanged()) routeClick(true, true);   // hot-plug
     const MetronomeSettings& metronome = session.metronome();
     transport.everyNote       = metronome.everyNote;
     transport.click           = metronome.click;
@@ -1787,7 +1787,17 @@ void RackController::refreshPlaybackDevices() {
 
 // Never the main outputs by default: a click the audience hears is worse than
 // none. A missing device leaves it unconnected, and it connects when it appears.
-void RackController::routeClick(bool report) {
+namespace {
+// What a retry after a failed connect compares: every device, its ports, and
+// where the mains go.
+std::string deviceListKey(const std::vector<PlaybackDevice>& devices, const std::string& main) {
+    std::string key = main;
+    for (const PlaybackDevice& d : devices) key += '\n' + d.name + '/' + std::to_string(d.ports.size());
+    return key;
+}
+} // namespace
+
+void RackController::routeClick(bool report, bool hotPlug) {
     AuxRouting* const        routing = config.clickRouting;
     const MetronomeSettings& m       = session.metronome();
     const std::string&       output  = session.clickOutput();
@@ -1796,6 +1806,7 @@ void RackController::routeClick(bool report) {
         if (!clickDevice.empty()) routing->disconnectAux();
         clickDevice.clear();
         clickMissing = false;
+        clickFailedOn.clear();
         return;
     }
     const std::vector<PlaybackDevice> devices = routing->playbackDevices();
@@ -1810,10 +1821,15 @@ void RackController::routeClick(bool report) {
     }
     const PlaybackDevice& device = devices[static_cast<std::size_t>(i)];
     if (device.name == clickDevice) return;
+    const std::string list = deviceListKey(devices, routing->mainDevice());
+    if (hotPlug && device.name == clickFailedOn && list == clickFailedList) return;   // nothing new to try
     if (!routing->connectAux(device)) {
         notice("Click: couldn't connect to " + device.name);
+        clickFailedOn   = device.name;
+        clickFailedList = list;
         return;
     }
+    clickFailedOn.clear();
     if (clickMissing || device.name != output) notice("Click: playing on " + device.name);
     clickDevice  = device.name;
     clickMissing = false;
