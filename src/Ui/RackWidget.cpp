@@ -875,6 +875,8 @@ void RackWidget::openMetronomeMenu(float x, float y) {
                                t.flash});
     // Why it's silent, where it's plain to see.
     if (t.click && t.clickOutput.empty()) m.items.push_back(MenuItem{"   Silent: choose an output below", {}});
+    else if (t.click && t.clickJoinFailed)
+        m.items.push_back(MenuItem{"   Silent: can't join its output to the main output's", {}});
     else if (t.click && !t.clickConnected) m.items.push_back(MenuItem{"   Silent: its output isn't connected", {}});
     else if (t.click && !t.running) m.items.push_back(MenuItem{"   Sounds while the transport runs (Space)", {}});
     m.items.push_back(MenuItem{"Test the click (one blip now)",

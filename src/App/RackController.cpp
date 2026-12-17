@@ -223,6 +223,7 @@ void RackController::tick(double now) {
     transport.flash           = metronome.flash;
     transport.clickOutput     = session.clickOutput();
     transport.clickConnected  = !clickDevice.empty();
+    transport.clickJoinFailed = clickDevice.empty() && !clickFailedOn.empty();
     transport.playbackDevices = deviceNames;
     if (const Engine::Panics panics = engine.panics(); panics.count != panicsSeen) {   // the button or the control
         panicsSeen = panics.count;
@@ -1797,6 +1798,19 @@ std::string deviceListKey(const std::vector<PlaybackDevice>& devices, const std:
 }
 } // namespace
 
+// On macOS the click plays through a device joined to the mains' (an
+// aggregate); a Multi-Output or Aggregate Device as the mains can't be
+// joined, so say what to do (seen 2026-12-14). Elsewhere a port connection.
+void RackController::clickFailureNotice(const std::string& device, const std::string& mains) {
+#ifdef __APPLE__
+    notice("Click: couldn't join " + device + " to the main output" + (mains.empty() ? "" : " (" + mains + ")") +
+           ". A Multi-Output or Aggregate Device can't take the click: put the mains on a single device");
+#else
+    (void)mains;
+    notice("Click: couldn't connect to " + device);
+#endif
+}
+
 void RackController::routeClick(bool report, bool hotPlug) {
     AuxRouting* const        routing = config.clickRouting;
     const MetronomeSettings& m       = session.metronome();
@@ -1817,6 +1831,7 @@ void RackController::routeClick(bool report, bool hotPlug) {
         if (report && !clickMissing)
             notice("Click: its output '" + output + "' isn't connected; the click is silent until it is");
         clickMissing = true;
+        clickFailedOn.clear();
         return;
     }
     const PlaybackDevice& device = devices[static_cast<std::size_t>(i)];
@@ -1824,7 +1839,7 @@ void RackController::routeClick(bool report, bool hotPlug) {
     const std::string list = deviceListKey(devices, routing->mainDevice());
     if (hotPlug && device.name == clickFailedOn && list == clickFailedList) return;   // nothing new to try
     if (!routing->connectAux(device)) {
-        notice("Click: couldn't connect to " + device.name);
+        clickFailureNotice(device.name, routing->mainDevice());
         clickFailedOn   = device.name;
         clickFailedList = list;
         return;

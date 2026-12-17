@@ -191,7 +191,7 @@ The rig is the same in every song of a set, so a song switch never reloads its e
 - **The count-in** ([Count-in](#count-in)).
 - **Flash the window's edge on each beat**: the whole border flashes, brighter on the downbeat, readable from across the stage.
 
-The ⋮ turns amber when the click is on but its output isn't there, and the menu says why it's silent.
+The ⋮ turns amber when the click is on but its output isn't there, and the menu says why it's silent. On a Mac the click's device is joined to the main output's, which a Multi-Output or Aggregate Device can't be: put the mains on a single device.
 :::
 
 ::: {.callout .callout-note .card}
@@ -376,7 +376,7 @@ When the load runs high: mute rows you don't need in a song (a muted plugin rest
 ## Troubleshooting {#troubleshooting}
 - **No sound:** check the row's meter moves when you play. If it doesn't, check its input menu and the light beside it, its key range and filter, and M. If the meter moves, check the output pair and the master.
 - **An app's MIDI doesn't arrive:** send it to **From other apps (MIDI 2.0)** or **(MIDI 1.0)**, and choose that input in the row (or All inputs). From the command line, `--midi all` opens software and app sources too.
-- **The click is silent:** open the ⋮ menu; it says why (no output chosen, the output isn't connected, or the transport isn't running).
+- **The click is silent:** open the ⋮ menu; it says why (no output chosen, the output isn't connected, its output can't be joined to the main output's, or the transport isn't running). On a Mac, "can't be joined" usually means the mains are on a Multi-Output or Aggregate Device: choose a single device for them.
 - **A plugin is missing** (a placeholder row): install it, and open the set again. Its settings were kept. **Check set** finds every song with a missing plugin before the show.
 - **Clicks and dropouts:** watch DSP and xruns in the status bar ([DSP and Xruns](#dsp)).
 - **A stuck note:** [Panic](#panic).

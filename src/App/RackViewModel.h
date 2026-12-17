@@ -174,6 +174,7 @@ struct TransportModel {
     bool                     flash          = false;   // the window's edge flashes on each pulse
     std::string              clickOutput;              // chosen device; "" = none
     bool                     clickConnected = false;   // to it, now
+    bool                     clickJoinFailed = false;  // there, but connecting to it failed
     std::vector<std::string> playbackDevices;          // as of refreshPlaybackDevices()
     std::string              mainDevice;               // where the main outputs go ("" if unknown)
 

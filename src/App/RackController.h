@@ -586,6 +586,7 @@ private:
     // isn't tried again until the list really differs (a failed join on macOS
     // makes and destroys a private aggregate, itself a change: it would loop).
     void           routeClick(bool report, bool hotPlug = false);
+    void           clickFailureNotice(const std::string& device, const std::string& mains);
     void           buildDock(double now);
     void           buildRig(double now, double dt);   // model.rig
     void           finishLearn(const Engine::Learned& learned);

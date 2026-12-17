@@ -885,9 +885,16 @@ void testClickRetryAfterFailure() {
     RackController       controller(*rig.session, *rig.engine, rig.midi, rig.factory, config);
     const RackViewModel& view = controller.view();
     CHECK(routing.attempts == 1 && !view.transport.clickConnected);
-    CHECK(controller.takeNotices().size() == 1);   // couldn't connect
+    const std::vector<std::string> failed = controller.takeNotices();
+    CHECK(failed.size() == 1);
+#ifdef __APPLE__
+    // Says what to do: the mains' device is the problem, not the click's.
+    CHECK(!failed.empty() && failed[0].find("(Multi-Output Device)") != std::string::npos &&
+          failed[0].find("put the mains on a single device") != std::string::npos);
+#endif
     for (int i = 0; i < 5; ++i) controller.tick(1.0 + 0.1 * i);
     CHECK(routing.attempts == 1 && controller.takeNotices().empty());   // no loop
+    CHECK(view.transport.clickJoinFailed);   // the menu says why it's silent
 
     // Choosing the output again is a real try.
     controller.setClickOutput("MacBook Pro Speakers");
@@ -902,6 +909,13 @@ void testClickRetryAfterFailure() {
     routing.changed = true;
     controller.tick(2.1);
     CHECK(routing.attempts == 3 && routing.connected == "MacBook Pro Speakers" && view.transport.clickConnected);
+    CHECK(!view.transport.clickJoinFailed);
+
+    // Unplugged: missing, not a failed join.
+    routing.devices.erase(routing.devices.begin());
+    routing.changed = true;
+    controller.tick(2.2);
+    CHECK(!view.transport.clickConnected && !view.transport.clickJoinFailed);
 }
 
 // Renaming a sequence: trimmed, never empty, at most 64 bytes (cut on a
