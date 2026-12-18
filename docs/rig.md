@@ -234,6 +234,9 @@ where MIDI clock goes: `"clockOutput"`, a MIDI destination by name (absent:
 none), and `"clockPublished": true` for the "StageHand Clock" source other
 apps listen to (absent: not published). Additive: the version stays 1.
 Choosing either marks the rig modified; loading another rig moves the clock.
+`"clockWhileStopped": true` (added the same day; absent: off) keeps the clock
+going at the tempo while the transport is stopped, after Stop
+(sequences.md, section 8). It marks the rig modified too.
 
 ## Pre-fader buses (built 2026-12-14)
 

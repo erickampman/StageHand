@@ -906,6 +906,9 @@ void RackWidget::openMetronomeMenu(float x, float y) {
     m.items.push_back(MenuItem{"MIDI clock for other apps (\"StageHand Clock\")",
                                [this, on = t.clockPublished] { controller.setClockPublished(!on); },
                                t.clockPublished});
+    m.items.push_back(MenuItem{"MIDI clock while stopped (keeps arpeggiators in time)",
+                               [this, on = t.clockWhileStopped] { controller.setClockWhileStopped(!on); },
+                               t.clockWhileStopped});
     openMenu(std::move(m));
 }
 

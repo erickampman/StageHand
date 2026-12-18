@@ -43,6 +43,7 @@ MidiClockPlan::Due MidiClockPlan::step(const Engine::Transport& t, Nanoseconds n
     const bool   joining = std::exchange(fresh, false) && t.running;
 
     if (t.running) {
+        idling = false;
         // When beat `beat` is heard, from the latest published position.
         auto heardAt = [&](double beat) {
             return t.at + latency + static_cast<Nanoseconds>(std::llround((beat - t.beatPosition) * nsBeat));
@@ -97,13 +98,44 @@ MidiClockPlan::Due MidiClockPlan::step(const Engine::Transport& t, Nanoseconds n
         return d;
     }
 
-    // Stopped: Stop, then silence until the next start.
+    // Stopped: Stop, then silence until the next start; or, while stopped
+    // too, clocks on at the tempo, each a clock's length after the last.
     if (running) {
         d.messages.push_back(clockMessage(kClockStop));
         running = false;
         started = false;
+        if (whileStopped) {   // the first a clock's length after Stop
+            idling    = true;
+            idleFrom  = now;
+            idleNext  = 1;
+            idleTempo = tempo;
+        }
     }
     d.next = now + kPoll;
+    if (!whileStopped) return d;
+    const double nsClock = nsBeat / kClocksPerQuarter;
+    auto clockAt = [&](std::int64_t k) { return idleFrom + static_cast<Nanoseconds>(std::llround(k * nsClock)); };
+    if (!idling) {   // just turned on, or nothing seen yet: one now
+        idling    = true;
+        idleFrom  = now;
+        idleNext  = 0;
+        idleTempo = tempo;
+    } else if (tempo != idleTempo) {   // count on from the last clock, at the new tempo
+        idleFrom  = clockAt(idleNext - 1);
+        idleNext  = 1;
+        idleTempo = tempo;
+    }
+    Nanoseconds at = clockAt(idleNext);
+    if (static_cast<double>(now - at) > nsBeat) {   // far behind (the thread slept): not a burst
+        idleFrom = now;
+        idleNext = 0;
+        at       = now;
+    }
+    while (at <= now) {
+        d.messages.push_back(clockMessage(kTimingClock));
+        at = clockAt(++idleNext);
+    }
+    d.next = std::min(at, d.next);
     return d;
 }
 
@@ -166,6 +198,13 @@ bool MidiClockSender::setPublished(bool on) {
     if (!was && sending()) plan.reset();
     wake.notify_all();
     return !on || published != kInvalidMidiDestination;
+}
+
+void MidiClockSender::setWhileStopped(bool on) {
+    std::lock_guard l(lock);
+    if (on == plan.clocksWhileStopped()) return;
+    plan.setWhileStopped(on);
+    wake.notify_all();
 }
 
 bool MidiClockSender::takeChanged() {

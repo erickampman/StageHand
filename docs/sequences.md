@@ -537,6 +537,18 @@ clock.
   next start, as most DAWs do, so gear that ignores Start and Stop stops too.
   (Changed 2026-12-18 after trying it: at first clocks ran on at the tempo,
   the MIDI spec's advice, and a stopped StageHand kept sending.)
+- **Or clocking while stopped** (added 2026-12-18, the rig's
+  `"clockWhileStopped"`, off unless chosen): Stop as the transport stops, once,
+  then clocks on at the tempo, the first a clock's length after Stop, each
+  counted from the last (a tempo change while stopped takes the next clock;
+  a thread held up more than a beat skips, as running). Turned on while
+  stopped, a clock at once. On starting, Start just before clock 0 at bar 1
+  heard, exactly as without it, so receivers count from Start; a count-in is
+  stopped, so it clocks through it. Asked for so KeyboardEDO's arpeggiator,
+  started with its own Space while StageHand is stopped (its Space and the
+  sender's Start/Stop are one switch, last command wins), keeps StageHand's
+  tempo: its steps come only on clocks. Many drum machines offer the same.
+  The ⋮ menu's "MIDI clock while stopped" item, under the destinations.
 - **Joining mid-song** (clock turned on, or a destination chosen, while it
   runs): Song Position (0xF2) at the next sixteenth heard, then Continue
   (0xFB), then the clocks from there. Past what Song Position reaches (16383
@@ -549,7 +561,7 @@ clock.
   (`"clockOutput"`, `"clockPublished"`; rig.md), the stage's as the click's
   output is. A missing destination is reported once and opened when it
   appears (MidiOutput hot-plug), as the click's device is. The ⋮ menu lists
-  them under the click's outputs.
+  them under the click's outputs, then the clocking-while-stopped choice.
 - **Threads:** `MidiClockSender` owns its own `PlatformMidiOutput` and a
   thread that wakes at each clock and every millisecond (to see a start or a
   stop), sending with `send()`; every call on the output, its own or the main
@@ -566,7 +578,8 @@ clock.
 - Not yet: a per-destination offset (for a receiver that's late), following
   an incoming clock, MIDI 2.0 Flex Data tempo.
 - Tests: MidiClockTests (the plan, the sender on a fake output),
-  RackControllerTests `testClockOutput`, the rig file tests.
+  RackControllerTests `testClockOutput`, the rig file tests;
+  `testWhileStopped` (the plan) and the sender test for clocking while stopped.
 
 ## Proposed milestones
 

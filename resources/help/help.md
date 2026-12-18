@@ -192,7 +192,7 @@ The rig is the same in every song of a set, so a song switch never reloads its e
 - **Flash the window's edge on each beat**: the whole border flashes, brighter on the downbeat, readable from across the stage.
 - **MIDI clock**: StageHand sends MIDI clock, so a drum machine, an arpeggiator or another app keeps time with it. Send it **to** a MIDI device or port, and/or tick **MIDI clock for other apps**, which makes a source named "StageHand Clock" for other programs to listen to. Like the click's output, this is the rig's choice, the same in every song.
 
-The clock runs only while the transport runs: **Start** lands on bar 1 as you hear it (after any count-in), and after **Stop** nothing is sent until the next Start. Choose a device that isn't plugged in and the clock goes there when it is. Set the receiver to follow external or MIDI clock.
+The clock runs only while the transport runs: **Start** lands on bar 1 as you hear it (after any count-in), and after **Stop** nothing is sent until the next Start, unless you tick **MIDI clock while stopped** in the same menu: then the clock keeps going at the tempo after Stop, so an arpeggiator or drum machine you start on its own (KeyboardEDO's Space, say) keeps StageHand's tempo. Start still comes just before the first clock when the transport starts. Choose a device that isn't plugged in and the clock goes there when it is. Set the receiver to follow external or MIDI clock.
 
 The ⋮ turns amber when the click is on but its output isn't there, and the menu says why it's silent. On a Mac the click's device is joined to the main output's, which a Multi-Output or Aggregate Device can't be: put the mains on a single device.
 :::

@@ -56,6 +56,7 @@ RackFileResult loadRig(const std::string& bundlePath, Rig& rig) {
         loaded.clickOutput = doc.value("clickOutput", std::string{});
         loaded.clockOutput    = doc.value("clockOutput", std::string{});
         loaded.clockPublished = doc.value("clockPublished", false);
+        loaded.clockWhileStopped = doc.value("clockWhileStopped", false);
         // A control: {"source": ..., "note" or "controller": n, "channel": 1, "group": 1}
         auto control = [&](const char* key) {
             const Json&     j = doc.at(key);
@@ -143,6 +144,7 @@ RackFileResult saveRig(const std::string& bundlePath, const Rig& rig) {
         if (!rig.clickOutput.empty()) doc["clickOutput"] = rig.clickOutput;
         if (!rig.clockOutput.empty()) doc["clockOutput"] = rig.clockOutput;
         if (rig.clockPublished) doc["clockPublished"] = true;
+        if (rig.clockWhileStopped) doc["clockWhileStopped"] = true;
         auto control = [&](const char* key, const SequenceTrigger& t) {
             Json j;
             j["source"] = sourceText(t.source);

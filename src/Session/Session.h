@@ -375,10 +375,13 @@ public:
     // one gives the rig its choice if the rig has none (and the rack drops it).
     void               setClickOutput(const std::string& device);
     const std::string& clickOutput() const noexcept { return rigState.saved.clickOutput; }
-    // Where MIDI clock goes (Rig::clockOutput, Rig::clockPublished): the
-    // rig's, the same in every song. Marks the rig modified.
+    // Where MIDI clock goes (Rig::clockOutput, Rig::clockPublished), and
+    // whether it goes on while stopped (Rig::clockWhileStopped): the rig's,
+    // the same in every song. Marks the rig modified.
     void               setClockOutput(const std::string& destination);
     void               setClockPublished(bool on);
+    void               setClockWhileStopped(bool on);
+    bool               clockWhileStopped() const noexcept { return rigState.saved.clockWhileStopped; }
     const std::string& clockOutput() const noexcept { return rigState.saved.clockOutput; }
     bool               clockPublished() const noexcept { return rigState.saved.clockPublished; }
 

@@ -159,6 +159,82 @@ void testLate() {
     CHECK(clocks(d) == 1);
 }
 
+// Clocking while stopped (setWhileStopped): Stop once, then clocks at the
+// tempo, each a clock's length after the last; a start sends Start just
+// before clock 0, as without it.
+void testWhileStopped() {
+    const Nanoseconds t0 = 10 * kSecond;
+    const Nanoseconds c  = ms(kClock);   // 20.833 ms at 120 BPM
+    {   // stopped from the first look: a clock at once, then at the tempo
+        MidiClockPlan plan;
+        plan.setWhileStopped(true);
+        auto d = plan.step(stopped(), t0, 0);
+        CHECK(statuses(d) == std::vector<std::uint8_t>{kTimingClock});
+        CHECK(d.next == t0 + kMs);
+        d = plan.step(stopped(), t0 + c - kMs / 10, 0);
+        CHECK(d.messages.empty() && d.next == t0 + c);
+        d = plan.step(stopped(), t0 + c, 0);
+        CHECK(statuses(d) == std::vector<std::uint8_t>{kTimingClock});
+        d = plan.step(stopped(), t0 + 500 * kMs, 0);   // a beat on: clocks 2..24
+        CHECK(clocks(d) == 23 && d.messages.size() == 23);
+        // A count-in is the transport stopped: clocks on, no Start.
+        Engine::Transport counting = stopped();
+        counting.countIn = 4;
+        d = plan.step(counting, t0 + 500 * kMs + c, 0);
+        CHECK(statuses(d) == std::vector<std::uint8_t>{kTimingClock});
+    }
+    {   // Stop once as it stops, then a clock a clock's length after it
+        MidiClockPlan plan;
+        plan.setWhileStopped(true);
+        plan.step(stopped(), t0 - 30 * kMs, 0);
+        plan.step(running(0.0, t0), t0 + 2000 * kMs, 0);   // 4 beats in
+        auto d = plan.step(stopped(), t0 + 2010 * kMs, 0);
+        CHECK(statuses(d) == std::vector<std::uint8_t>{kClockStop});
+        CHECK(d.next == t0 + 2010 * kMs + kMs);
+        d = plan.step(stopped(), t0 + 2010 * kMs + c, 0);
+        CHECK(statuses(d) == std::vector<std::uint8_t>{kTimingClock});
+        d = plan.step(stopped(), t0 + 2510 * kMs + c, 0);   // a beat later: 24 clocks, no second Stop
+        CHECK(clocks(d) == 24 && d.messages.size() == 24);
+        // A start: Start then clock 0 when beat 0 is heard, as without it.
+        const Nanoseconds s0 = t0 + 3000 * kMs;
+        d = plan.step(running(0.0, s0), s0 - 2 * kMs, 0);
+        CHECK(d.messages.empty());
+        d = plan.step(running(0.0, s0), s0, 0);
+        CHECK((statuses(d) == std::vector<std::uint8_t>{kClockStart, kTimingClock}));
+        d = plan.step(running(0.0, s0), s0 + c, 0);
+        CHECK(statuses(d) == std::vector<std::uint8_t>{kTimingClock});
+    }
+    {   // a tempo change while stopped: the next clock is the new tempo's
+        MidiClockPlan plan;
+        plan.setWhileStopped(true);
+        plan.step(stopped(), t0, 0);
+        Engine::Transport fast = stopped();
+        fast.tempoBpm          = 240.0;
+        const Nanoseconds cFast = ms(250.0 / 24.0);
+        auto d = plan.step(fast, t0 + cFast - kMs / 10, 0);
+        CHECK(d.messages.empty() && d.next == t0 + cFast);
+        d = plan.step(fast, t0 + cFast, 0);
+        CHECK(clocks(d) == 1);
+        d = plan.step(fast, t0 + cFast + 250 * kMs, 0);   // a beat at 240: 24 more
+        CHECK(clocks(d) == 24);
+    }
+    {   // late (the thread slept): no burst; turned off: silent, no Stop
+        MidiClockPlan plan;
+        plan.setWhileStopped(true);
+        plan.step(stopped(), t0, 0);
+        auto d = plan.step(stopped(), t0 + 1500 * kMs, 0);
+        CHECK(clocks(d) == 1);
+        plan.setWhileStopped(false);
+        d = plan.step(stopped(), t0 + 1600 * kMs, 0);
+        CHECK(d.messages.empty() && d.next == t0 + 1600 * kMs + kMs);
+        plan.setWhileStopped(true);   // on again: a clock at once
+        d = plan.step(stopped(), t0 + 1700 * kMs, 0);
+        CHECK(statuses(d) == std::vector<std::uint8_t>{kTimingClock});
+        plan.reset();   // the choice stays
+        CHECK(plan.clocksWhileStopped());
+    }
+}
+
 // --- the sender, on a fake output ----------------------------------------------
 
 struct FakeOutput final : uw::MidiOutput {
@@ -253,6 +329,14 @@ void testSender() {
         CHECK(out.count(1) == stoppedAt);   // silent again
         engine->sendTransportCommand(Engine::TransportCommand::Start);
         std::this_thread::sleep_for(std::chrono::milliseconds(60));
+        engine->sendTransportCommand(Engine::TransportCommand::Stop);
+        std::this_thread::sleep_for(std::chrono::milliseconds(40));
+        sender.setWhileStopped(true);   // clocks on while stopped
+        const std::size_t idleFrom = out.count(1);
+        std::this_thread::sleep_for(std::chrono::milliseconds(110));
+        CHECK(out.count(1) >= idleFrom + 3);
+        CHECK(out.copy(1).back() == kTimingClock);
+        sender.setWhileStopped(false);
         CHECK(sender.setDestination("") && out.opened.size() == 1);
         CHECK(sender.setPublished(false) && out.opened.empty());
         const std::size_t after = out.count(2);
@@ -272,6 +356,7 @@ int main() {
     testStopAndRestart();
     testJoin();
     testLate();
+    testWhileStopped();
     testSender();
     return test::finish("MidiClock");
 }

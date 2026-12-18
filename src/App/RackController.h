@@ -392,6 +392,7 @@ public:
     // destination ("" = none), and/or a source other apps listen to.
     void setClockOutput(const std::string& destination);
     void setClockPublished(bool on);
+    void setClockWhileStopped(bool on);   // the rig's
 
     // --- the transport (docs/sequences.md, section 7) ---
     void startTransport();

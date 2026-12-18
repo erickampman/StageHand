@@ -791,6 +791,7 @@ struct FakeClock final : ClockOutput {
     std::vector<std::string> names{"MIDI 2.0 In", "IAC Bus 1"};   // the first is StageHand's own
     std::string              sendingTo;   // "" = nowhere
     bool                     published = false;
+    bool                     whileStopped = false;
     bool                     changed   = false;
     std::vector<std::string> destinations() override { return names; }
     bool setDestination(const std::string& name) override {
@@ -802,6 +803,7 @@ struct FakeClock final : ClockOutput {
         published = on;
         return true;
     }
+    void setWhileStopped(bool on) override { whileStopped = on; }
     bool takeChanged() override { return std::exchange(changed, false); }
 };
 
@@ -849,6 +851,14 @@ void testClockOutput() {
     CHECK(clock.published && rig.session->clockPublished() && view.transport.clockPublished);
     controller.setClockOutput("");
     CHECK(clock.sendingTo.empty() && clock.published);
+
+    // Clocks while stopped: the rig's, off at first.
+    CHECK(!clock.whileStopped && !view.transport.clockWhileStopped);
+    controller.setClockWhileStopped(true);
+    controller.tick(0.6);
+    CHECK(clock.whileStopped && rig.session->clockWhileStopped() && view.transport.clockWhileStopped);
+    controller.setClockWhileStopped(false);
+    CHECK(!clock.whileStopped && !rig.session->clockWhileStopped());
 }
 
 void testFindPlaybackDevice() {

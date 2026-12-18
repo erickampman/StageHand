@@ -230,6 +230,7 @@ void RackController::tick(double now) {
     transport.clockOutput       = session.clockOutput();
     transport.clockConnected    = !session.clockOutput().empty() && !clockMissing;
     transport.clockPublished    = session.clockPublished();
+    transport.clockWhileStopped = session.clockWhileStopped();
     transport.clockDestinations = clockDestinations;
     if (const Engine::Panics panics = engine.panics(); panics.count != panicsSeen) {   // the button or the control
         panicsSeen = panics.count;
@@ -1813,11 +1814,17 @@ void RackController::setClockPublished(bool on) {
         notice(std::string("MIDI clock: other apps can listen to '") + MidiClockSender::kPublishedName + "'");
 }
 
+void RackController::setClockWhileStopped(bool on) {
+    session.setClockWhileStopped(on);
+    if (config.clockOutput != nullptr) config.clockOutput->setWhileStopped(on);
+}
+
 // A missing destination is reported once, and opened when it appears.
 void RackController::routeClock(bool report) {
     ClockOutput* const out = config.clockOutput;
     if (out == nullptr) return;
     const std::string& destination = session.clockOutput();
+    out->setWhileStopped(session.clockWhileStopped());
     if (!out->setPublished(session.clockPublished()) && report)
         notice(std::string("MIDI clock: couldn't publish '") + MidiClockSender::kPublishedName + "'");
     if (out->setDestination(destination)) {

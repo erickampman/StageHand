@@ -1214,6 +1214,11 @@ void Session::setClockPublished(bool on) {
     rigState.saved.clockPublished = on;
 }
 
+void Session::setClockWhileStopped(bool on) {
+    if (on != rigState.saved.clockWhileStopped) rigDirty = true;
+    rigState.saved.clockWhileStopped = on;
+}
+
 void Session::adoptClickOutput() {
     if (!rigState.saved.clickOutput.empty() || olderClickOutput.empty()) return;
     rigState.saved.clickOutput = olderClickOutput;   // a rack from before the rig had it

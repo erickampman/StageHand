@@ -11,7 +11,10 @@ All notable changes to StageHand. Versions follow the git tags; the format is
   publishes a "StageHand Clock" source for other apps. 24 clocks a quarter note at the tempo
   while the transport runs, none while it's stopped; Start lands on bar 1 as heard (after any
   count-in), Stop with the transport; turned on mid-song, it joins with Song Position and Continue. Saved in the rig
-  (`"clockOutput"`, `"clockPublished"`).
+  (`"clockOutput"`, `"clockPublished"`). **MIDI clock while stopped** in the same menu (off at
+  first) keeps the clocks going at the tempo after Stop, so an arpeggiator or drum machine started
+  on its own (KeyboardEDO's Space) keeps StageHand's tempo; Start still comes before the first
+  clock on starting. Saved in the rig (`"clockWhileStopped"`).
 - Audio effects on a row: an **FX** menu under each row's Editor runs CLAP audio effects after
   its plugin, in order, before its fader, meter and sends. Editor, Bypass, Move and Remove as in
   MIDI FX. Saved in the rack (`"audioEffects"`). A row's DSP share moves to the end of its name's

@@ -59,9 +59,12 @@ struct Rig {
     std::string                      clickOutput;
     // MIDI clock out (docs/sequences.md, section 8): a MIDI destination, by
     // name ("" = none), and/or a source other apps listen to ("StageHand
-    // Clock"). The stage's, as the click's output is.
+    // Clock"). The stage's, as the click's output is. With clockWhileStopped,
+    // clocks go on at the tempo while the transport is stopped (after Stop),
+    // so gear that keeps its own grid keeps StageHand's tempo.
     std::string                      clockOutput;
-    bool                             clockPublished = false;
+    bool                             clockPublished    = false;
+    bool                             clockWhileStopped = false;
 
     bool operator==(const Rig&) const = default;
 };

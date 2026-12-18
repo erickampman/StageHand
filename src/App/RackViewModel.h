@@ -182,6 +182,7 @@ struct TransportModel {
     std::string              clockOutput;              // a MIDI destination; "" = none
     bool                     clockConnected = false;   // to it, now
     bool                     clockPublished = false;   // "StageHand Clock", for other apps
+    bool                     clockWhileStopped = false;   // clocks on while the transport is stopped
     std::vector<std::string> clockDestinations;        // as of refreshPlaybackDevices()
 
     // Panic (docs/panic.md): lit for a moment after one; its learned control,

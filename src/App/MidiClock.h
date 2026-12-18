@@ -45,7 +45,11 @@ std::uint8_t clockStatus(const MidiMessage& message) noexcept;   // its status b
 //   at bar 1, with the plugins'. Sending begun while it runs (a destination
 //   chosen mid-song) joins at the next sixteenth: Song Position, Continue.
 // - Stopped: Stop as the transport stops, then nothing until it starts (as
-//   most DAWs do: gear that ignores Start and Stop stops too).
+//   most DAWs do: gear that ignores Start and Stop stops too). Or, with
+//   setWhileStopped(true), Stop and then clocks on at the tempo, a clock's
+//   length after the last (the latest tempo), so a receiver that keeps its own
+//   grid (an arpeggiator started by hand) keeps StageHand's tempo; a start
+//   still sends Start just before clock 0.
 // - Late (a thread that slept too long): clocks more than a beat behind are
 //   skipped, not sent in a burst.
 class MidiClockPlan {
@@ -56,15 +60,33 @@ public:
     };
     // `latency`: the output latency, in nanoseconds.
     Due step(const Engine::Transport& transport, Nanoseconds now, Nanoseconds latency);
-    // Forget the transport: sending begins again (it had stopped).
-    void reset() noexcept { *this = MidiClockPlan{}; }
+    // Forget the transport: sending begins again (it had stopped). The
+    // while-stopped choice stays.
+    void reset() noexcept {
+        MidiClockPlan fresh;
+        fresh.whileStopped = whileStopped;
+        *this              = fresh;
+    }
+    // Clocks while stopped too (Rig::clockWhileStopped). Off at first.
+    void setWhileStopped(bool on) noexcept {
+        whileStopped = on;
+        idling       = false;
+    }
+    bool clocksWhileStopped() const noexcept { return whileStopped; }
 
 private:
+    bool         whileStopped = false;
     bool         fresh    = true;    // nothing seen yet: a run under way is joined, not started
     bool         running  = false;   // as last seen
     bool         started  = false;   // Start (or Continue) sent for this run
     std::int64_t tick     = 0;       // running: the next clock, from beat 0
     double       heard    = 0.0;     // running: the beat heard at the last look
+    // Stopped, clocking: the clocks counted from `idleFrom` at `idleTempo`
+    // (counted afresh from the last when the tempo changes, so no drift).
+    bool         idling    = false;
+    Nanoseconds  idleFrom  = 0;
+    std::int64_t idleNext  = 0;       // the next clock due, counted from idleFrom (clock 0)
+    double       idleTempo = 0.0;
 };
 
 // Where the clock goes: a destination, by name, and/or a source StageHand
@@ -79,6 +101,8 @@ public:
     virtual bool setDestination(const std::string& name) = 0;
     // Publish a source named "StageHand Clock". False if the platform refused.
     virtual bool setPublished(bool on) = 0;
+    // Clocks while the transport is stopped too (MidiClockPlan::setWhileStopped).
+    virtual void setWhileStopped(bool on) = 0;
     // True once after destinations came or went: then setDestination() again.
     virtual bool takeChanged() = 0;
 };
@@ -94,6 +118,7 @@ public:
     std::vector<std::string> destinations() override;
     bool                     setDestination(const std::string& name) override;
     bool                     setPublished(bool on) override;
+    void                     setWhileStopped(bool on) override;
     bool                     takeChanged() override;
 
     static constexpr const char* kPublishedName = "StageHand Clock";

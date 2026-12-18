@@ -84,6 +84,7 @@ void testRoundTrip(const fs::path& dir) {
     rig.clickOutput           = "Scarlett 2i2 USB Analog Stereo";   // where the click plays, in every song
     rig.clockOutput           = "Volca Beats";   // MIDI clock, in every song
     rig.clockPublished        = true;
+    rig.clockWhileStopped     = true;   // clocks on while stopped
     const std::string path    = (dir / "Stage.rig").string();
     CHECK(saveRig(path, rig).ok);
     CHECK(fs::exists(dir / "Stage.rig/state/A1.bin") && !fs::exists(dir / "Stage.rig/state/A2.bin"));
