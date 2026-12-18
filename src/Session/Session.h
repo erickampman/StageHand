@@ -375,6 +375,12 @@ public:
     // one gives the rig its choice if the rig has none (and the rack drops it).
     void               setClickOutput(const std::string& device);
     const std::string& clickOutput() const noexcept { return rigState.saved.clickOutput; }
+    // Where MIDI clock goes (Rig::clockOutput, Rig::clockPublished): the
+    // rig's, the same in every song. Marks the rig modified.
+    void               setClockOutput(const std::string& destination);
+    void               setClockPublished(bool on);
+    const std::string& clockOutput() const noexcept { return rigState.saved.clockOutput; }
+    bool               clockPublished() const noexcept { return rigState.saved.clockPublished; }
 
     // --- the transport (docs/sequences.md, section 7): Start puts beat 1 at the
     // next block; Stop ends every sequence and returns to bar 1. Its MIDI

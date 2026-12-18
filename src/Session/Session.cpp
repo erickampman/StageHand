@@ -1204,6 +1204,16 @@ void Session::setClickOutput(const std::string& device) {
     rigState.saved.clickOutput = device;
 }
 
+void Session::setClockOutput(const std::string& destination) {
+    if (destination != rigState.saved.clockOutput) rigDirty = true;
+    rigState.saved.clockOutput = destination;
+}
+
+void Session::setClockPublished(bool on) {
+    if (on != rigState.saved.clockPublished) rigDirty = true;
+    rigState.saved.clockPublished = on;
+}
+
 void Session::adoptClickOutput() {
     if (!rigState.saved.clickOutput.empty() || olderClickOutput.empty()) return;
     rigState.saved.clickOutput = olderClickOutput;   // a rack from before the rig had it

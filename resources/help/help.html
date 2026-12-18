@@ -296,8 +296,8 @@ Saving</a></p>
 <p><strong>The rack —</strong> <a href="#rows">Rack Rows</a> · <a
 href="#adding">Adding Plugins</a> · <a href="#inputs">Inputs and
 Filters</a> · <a href="#midifx">MIDI Effects</a> · <a
-href="#levels">Levels and Outputs</a> · <a href="#buses">The Rig's
-Buses</a></p>
+href="#audiofx">Audio Effects</a> · <a href="#levels">Levels and
+Outputs</a> · <a href="#buses">The Rig's Buses</a></p>
 <p><strong>Time and sources —</strong> <a href="#transport">Transport
 and Click</a> · <a href="#count-in">Count-in</a> · <a href="#dock">The
 Sources Dock</a> · <a href="#sequences">Sequences</a> · <a
@@ -387,7 +387,10 @@ unlikelyware.com), the songs, the set's name, its MIDI button, and
 it: "unsaved changes", "3 songs unsaved", "unsaved rig changes" or
 "unsaved set changes".</li>
 <li><strong>Tempo</strong>: drag up or down to change it (Shift for fine
-steps), use the wheel, or double-click for 120.</li>
+steps), use the wheel, or double-click for 120. It counts the beat the
+lights and the click count: in 6/8, 9/8 and 12/8 a dotted quarter (6/8
+at 120 is two beats a bar, 120 a minute), in 7/8 an eighth, otherwise
+the time signature's note.</li>
 <li><strong>Tap</strong>: tap the tempo in.</li>
 <li><strong>Start/Stop</strong> (▶ / ■): the transport. Green while
 running.</li>
@@ -465,9 +468,11 @@ Save As are disabled.</p>
 FX</strong> menu, a MIDI 1.0 / 2.0 badge, the key range bar, and the
 filter chip (<a href="#inputs">Inputs and Filters</a>, <a
 href="#midifx">MIDI Effects</a>).</li>
-<li><strong>Plugin</strong> (middle): the row's name, the plugin and its
-maker, its <strong>Control Links</strong> button (the MIDI plug),
-<strong>Editor</strong>, and its share of the DSP load.</li>
+<li><strong>Plugin</strong> (middle): the row's name and its share of
+the DSP load, the plugin and its maker, its <strong>Control
+Links</strong> button (the MIDI plug) and <strong>Editor</strong>, and
+under them the <strong>FX</strong> menu (<a href="#audiofx">Audio
+Effects</a>).</li>
 <li><strong>Output</strong> (right): <strong>M</strong> (mute), the two
 sends (<strong>A</strong> and <strong>B</strong>), the fader over a
 stereo meter, the clip light, the level, and the output pair (<a
@@ -475,9 +480,10 @@ href="#levels">Levels and Outputs</a>).</li>
 </ul>
 <p><strong>Click the row's name</strong> to type a new one (left empty,
 it's the plugin's name again). <strong>Click the plugin's name</strong>
-under it to replace the plugin: the row keeps its settings, MIDI effects
-and what plays into it, and the new plugin starts from its defaults.
-This song's Control Links to the old plugin's parameters go.</p>
+under it to replace the plugin: the row keeps its settings, MIDI and
+audio effects and what plays into it, and the new plugin starts from its
+defaults. This song's Control Links to the old plugin's parameters
+go.</p>
 <p><strong>Editor</strong> opens the plugin's own window. For a plugin
 without one, it opens StageHand's <strong>generic editor</strong>
 instead: a slider, switch or menu for each of its parameters, and the
@@ -503,7 +509,7 @@ anywhere <code>CLAP_PATH</code> names.</p>
 <ul>
 <li><strong>+ Add plugin</strong> lists the instruments, then the note
 effects and the audio effects, greyed: note effects go in a row's MIDI
-FX menu, audio effects on the rig's buses.</li>
+FX menu, audio effects in a row's FX menu or on the rig's buses.</li>
 <li><strong>Right-click below the rows</strong>, or click the
 <strong>+</strong> there, for the instruments alone.</li>
 </ul>
@@ -562,6 +568,29 @@ editor.</li>
 with the rack, and the row's MIDI passes it by until it's back.</li>
 </ul>
 </section>
+<section id="audiofx" class="callout callout-note card">
+<h2>Audio Effects</h2>
+<p>A row can run audio effects (an amp, an EQ, a compressor, a phaser on
+this sound only) after its plugin. The plugin's sound goes through them,
+in order, then to the row's fader, its meter and its sends, so the buses
+hear them too.</p>
+<ul>
+<li><strong>The FX menu</strong>, under <strong>Editor</strong>, works
+as the MIDI FX menu does: the first effect's name (and "+1" for each
+more), or "FX" when there are none; <strong>Add an audio
+effect...</strong>; and for each, <strong>Editor</strong>,
+<strong>Bypass</strong> (the sound goes around it), <strong>Move
+up</strong>, <strong>Move down</strong> and <strong>Remove</strong>.
+With one effect, <strong>E</strong> opens its editor.</li>
+<li><strong>They belong to the song,</strong> saved in its rack, as the
+row's plugin is. Effects every song shares, whose tails should ring
+through a song switch, go on the <a href="#buses">rig's buses</a>.</li>
+<li>A row that's muted, or left behind by a song switch, rests only once
+its effects' tails have died away.</li>
+<li>An effect that isn't installed shows in red. It's kept and saved
+with the rack, and the row's sound passes it by until it's back.</li>
+</ul>
+</section>
 <section id="levels" class="callout callout-note card">
 <h2>Levels and Outputs</h2>
 <ul>
@@ -573,8 +602,9 @@ way past.</li>
 don't reach it, and once it's quiet the plugin rests, costing no DSP. A
 muted row is dimmed, except its M.</li>
 <li><strong>The sends, A and B,</strong> feed the rig's buses, after the
-fader. Drag up or down, use the wheel, or double-click to turn one on (0
-dB) or off.</li>
+fader (before it, for a bus set to <strong>Pre</strong>: the send then
+shows "pre"). Drag up or down, use the wheel, or double-click to turn
+one on (0 dB) or off.</li>
 <li><strong>The clip light</strong> latches red when the row's output
 clips. Click it to clear.</li>
 <li><strong>The output pair</strong> ("out 1-2") is a menu when there
@@ -585,14 +615,23 @@ are more than two outputs.</li>
 <h2>The Rig's Buses</h2>
 <p>The rig has <strong>two effect buses</strong>, A and B, between the
 rows and the dock. Each has two effect slots in series (a reverb, then
-an EQ, say), <strong>M</strong>, a return fader with its meter, and its
-output pair. Either slot can be empty, and passes the audio on.</p>
+an EQ, say), <strong>M</strong>, <strong>Post / Pre</strong>, a return
+fader with its meter, its output pair, and its Control Links. Either
+slot can be empty, and passes the audio on.</p>
 <ul>
 <li>Choose an effect from a slot's menu; <strong>Edit</strong> opens its
 window, and the MIDI plug beside it its <a href="#control-links">Control
 Links</a>.</li>
 <li>Rows feed a bus with their <strong>send</strong> of that
 letter.</li>
+<li><strong>Post / Pre</strong>, under the rows' sends: where the rows'
+sends to this bus are taken. <strong>Post</strong> (the default): after
+each row's fader, so pulling a fader down pulls its send down too.
+<strong>Pre</strong>: before the fader, so the fader sets only the dry
+sound (fade a pad's dry sound out and leave its reverb). Either way, a
+muted row sends nothing.</li>
+<li>The return's Control Links button is at the strip's right end; the
+return fader takes a right-click too.</li>
 <li>The <strong>master</strong> fader, in the status bar, sets the level
 of everything on the main outputs. Double-click it, or a return fader,
 for 0 dB.</li>
@@ -624,9 +663,22 @@ href="#count-in">Count-in</a>).</li>
 <li><strong>Flash the window's edge on each beat</strong>: the whole
 border flashes, brighter on the downbeat, readable from across the
 stage.</li>
+<li><strong>MIDI clock</strong>: StageHand sends MIDI clock, so a drum
+machine, an arpeggiator or another app keeps time with it. Send it
+<strong>to</strong> a MIDI device or port, and/or tick <strong>MIDI
+clock for other apps</strong>, which makes a source named "StageHand
+Clock" for other programs to listen to. Like the click's output, this is
+the rig's choice, the same in every song.</li>
 </ul>
+<p>The clock runs only while the transport runs: <strong>Start</strong>
+lands on bar 1 as you hear it (after any count-in), and after
+<strong>Stop</strong> nothing is sent until the next Start. Choose a
+device that isn't plugged in and the clock goes there when it is. Set
+the receiver to follow external or MIDI clock.</p>
 <p>The ⋮ turns amber when the click is on but its output isn't there,
-and the menu says why it's silent.</p>
+and the menu says why it's silent. On a Mac the click's device is joined
+to the main output's, which a Multi-Output or Aggregate Device can't be:
+put the mains on a single device.</p>
 </section>
 <section id="count-in" class="callout callout-note card">
 <h2>Count-in</h2>
@@ -667,9 +719,10 @@ where it plays: an existing row, a new row, or none yet. Then type its
 name.</li>
 <li><strong>Its row:</strong> Play/Stop, its name (click to rename),
 where it plays (click to choose rows), <strong>Edit</strong>, a mini-map
-of its notes, <strong>At Start</strong>, <strong>Rate</strong>, its
-length, <strong>launch</strong> (the next bar, the next beat, or at
-once), <strong>Repeat</strong>, and its MIDI triggers.</li>
+of its notes, <strong>At Start</strong>, <strong>Rate</strong> (units
+per beat, the tempo's beat: 4 is sixteenths in 4/4, 3 is eighths in
+6/8), its length, <strong>launch</strong> (the next bar, the next beat,
+or at once), <strong>Repeat</strong>, and its MIDI triggers.</li>
 <li><strong>Play/Stop</strong> waits for the launch point and blinks
 until then. Started while the transport is stopped, it starts the
 transport too, on beat 1.</li>
@@ -788,15 +841,23 @@ loops them, in time.</p>
 <ul>
 <li><strong>+ Looper</strong> asks what it records (an input) and which
 row it plays into, then its name.</li>
+<li><strong>Recording, no footswitch needed:</strong> click the red
+<strong>●</strong> at the row's left. It blinks while it waits for the
+next bar (or beat), then records what you play. Click it again to end
+the loop (rounded up to the bar): it plays from the start at once. Click
+again to stop. A footswitch's tap does the same, and holding it while
+the loop plays records an overdub.</li>
 <li><strong>Its row:</strong> the record/play button, its name,
 <strong>Undo</strong> (the last pass), <strong>Clear</strong>,
 <strong>Keep</strong> (makes it a sequence, so it's saved),
 <strong>Input</strong>, <strong>Q</strong> (quantize), start at the next
 <strong>Bar</strong> or <strong>Beat</strong>, its length (fixed, or
-ended by a press), and <strong>Clean</strong>, which skips the short
-wrong note a finger catches beside the right one.</li>
+<strong>Tap to end</strong>: the next tap ends it), and
+<strong>Clean</strong>, which skips the short wrong note a finger
+catches beside the right one.</li>
 <li><strong>Click a looper's row</strong> to make it the current one:
-the one the footswitch drives.</li>
+the one the footswitch drives, marked "(footswitch)" after its
+name.</li>
 <li><strong>What a looper records isn't saved</strong>: each performance
 starts fresh. Keep it as a sequence to save it.</li>
 <li>Its red X removes it at once, without asking (nothing recorded is
@@ -807,9 +868,10 @@ lost that would have been saved).</li>
 <summary class="disclosure-title subtle">The looper footswitch</summary>
 
 <div class="disclosure-content">
-<p>One footswitch drives the current looper. Learn it from the looper
-row's MIDI button. A momentary switch (one that sends press and release)
-is needed for overdubs; a latching pedal gives taps only.</p>
+<p>One footswitch drives the current looper; it's optional. Learn it
+from the MIDI button in any looper's row (it's the same switch in every
+row and every song). A momentary switch (one that sends press and
+release) is needed for overdubs; a latching pedal gives taps only.</p>
 <table>
 <thead>
 <tr>
@@ -959,7 +1021,7 @@ songs'.</p></li>
 <li><p>A control used by a link goes nowhere else in that song's rows,
 unless the link passes it on (<strong>Pass on too</strong>). A control
 that a trigger uses (the transport's, a sequence's, the setlist's, the
-looper switch, Panic) can't be a link's too.</p></li>
+looper footswitch, Panic) can't be a link's too.</p></li>
 </ul>
 <p>A level link works like a volume pedal after the fader: the fader
 doesn't move, and the two multiply.</p>
@@ -1087,8 +1149,10 @@ and the master.</li>
 the command line, <code>--midi all</code> opens software and app sources
 too.</li>
 <li><strong>The click is silent:</strong> open the ⋮ menu; it says why
-(no output chosen, the output isn't connected, or the transport isn't
-running).</li>
+(no output chosen, the output isn't connected, its output can't be
+joined to the main output's, or the transport isn't running). On a Mac,
+"can't be joined" usually means the mains are on a Multi-Output or
+Aggregate Device: choose a single device for them.</li>
 <li><strong>A plugin is missing</strong> (a placeholder row): install
 it, and open the set again. Its settings were kept. <strong>Check
 set</strong> finds every song with a missing plugin before the

@@ -35,7 +35,8 @@
 - [ ] Velocity curves per row, or fixed velocity. After the 0.9.0 preview (a known gap in the README)
 - [x] MIDI effects per row: plugin note/MIDI output (uw-core), the chain in the engine, Retune → StruckSynth test (docs/midi-effects.md)
 - [x] MIDI effects in the rack file and the row's input side: MIDI FX menu, editors, bypass (docs/midi-effects.md, section 3)
-- [ ] MIDI out: program changes at song switch, MIDI clock, click as MIDI notes
+- [x] MIDI clock out: to a destination and/or a published "StageHand Clock" source, Start/Stop with the transport, Song Position when joining (docs/sequences.md, section 8)
+- [ ] MIDI out: program changes at song switch, click as MIDI notes
 - [ ] Looper: controllers (sustain pedal) and pitch bend in loops
 - [x] Pre-fader buses: a Pre / Post switch per bus, sends still after mute (docs/rig.md, "Pre-fader buses")
 - [x] Audio effects on a row, after its plugin: an FX dropdown, saved in the rack (docs/rig.md, "Audio effects on a row")

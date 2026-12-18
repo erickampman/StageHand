@@ -856,7 +856,7 @@ void RackWidget::openMetronomeMenu(float x, float y) {
     m.x     = x;
     m.y     = y;
     m.w     = 420.0f;
-    m.title = "Beat lights and click";
+    m.title = "Beat lights, click and MIDI clock";
     m.items.push_back(MenuItem{"Count the beats (6/8: 2, 7/8: 7)", [this] { controller.setMetronomeCount(false); },
                                !t.everyNote});
     m.items.push_back(MenuItem{"Count every note (6/8: 6)", [this] { controller.setMetronomeCount(true); }, t.everyNote});
@@ -891,6 +891,21 @@ void RackWidget::openMetronomeMenu(float x, float y) {
     if (!t.clickOutput.empty() && !listed)
         m.items.push_back(MenuItem{"Click output: " + t.clickOutput + " (not connected)", {}, true});
     if (t.playbackDevices.empty()) m.items.push_back(MenuItem{"No playback devices found", {}});
+    // MIDI clock out (docs/sequences.md, section 8): the rig's, as the click's output is.
+    m.items.push_back(MenuItem{"No MIDI clock to a device", [this] { controller.setClockOutput(""); },
+                               t.clockOutput.empty()});
+    bool clockListed = false;
+    for (const std::string& destination : t.clockDestinations) {
+        clockListed = clockListed || destination == t.clockOutput;
+        m.items.push_back(MenuItem{"MIDI clock to: " + destination,
+                                   [this, destination] { controller.setClockOutput(destination); },
+                                   destination == t.clockOutput});
+    }
+    if (!t.clockOutput.empty() && !clockListed)
+        m.items.push_back(MenuItem{"MIDI clock to: " + t.clockOutput + " (not connected)", {}, true});
+    m.items.push_back(MenuItem{"MIDI clock for other apps (\"StageHand Clock\")",
+                               [this, on = t.clockPublished] { controller.setClockPublished(!on); },
+                               t.clockPublished});
     openMenu(std::move(m));
 }
 

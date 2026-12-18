@@ -178,6 +178,12 @@ struct TransportModel {
     std::vector<std::string> playbackDevices;          // as of refreshPlaybackDevices()
     std::string              mainDevice;               // where the main outputs go ("" if unknown)
 
+    // MIDI clock out (docs/sequences.md, section 8): the rig's.
+    std::string              clockOutput;              // a MIDI destination; "" = none
+    bool                     clockConnected = false;   // to it, now
+    bool                     clockPublished = false;   // "StageHand Clock", for other apps
+    std::vector<std::string> clockDestinations;        // as of refreshPlaybackDevices()
+
     // Panic (docs/panic.md): lit for a moment after one; its learned control,
     // in the rig ("" when none), as the looper switch's is shown.
     bool                     panicLit       = false;

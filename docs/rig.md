@@ -229,6 +229,12 @@ the output itself: loading one gives the rig its output if the rig has none
 saved. Loading another rig moves the click to its output. Tests:
 `testClickRouting` (controller), the rig file tests.
 
+**Added 2026-12-18 (MIDI clock out, sequences.md section 8):** the rig holds
+where MIDI clock goes: `"clockOutput"`, a MIDI destination by name (absent:
+none), and `"clockPublished": true` for the "StageHand Clock" source other
+apps listen to (absent: not published). Additive: the version stays 1.
+Choosing either marks the rig modified; loading another rig moves the clock.
+
 ## Pre-fader buses (built 2026-12-14)
 
 A bus can take its sends **before** the rows' faders. Asked for so a bus's

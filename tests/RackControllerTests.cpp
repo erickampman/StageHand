@@ -786,6 +786,71 @@ struct FakeRouting final : AuxRouting {
     std::string mainDevice() override { return main; }
 };
 
+// A stand-in for MidiClockSender: destinations come and go.
+struct FakeClock final : ClockOutput {
+    std::vector<std::string> names{"MIDI 2.0 In", "IAC Bus 1"};   // the first is StageHand's own
+    std::string              sendingTo;   // "" = nowhere
+    bool                     published = false;
+    bool                     changed   = false;
+    std::vector<std::string> destinations() override { return names; }
+    bool setDestination(const std::string& name) override {
+        const bool there = name.empty() || std::find(names.begin(), names.end(), name) != names.end();
+        sendingTo        = there ? name : std::string{};
+        return there;
+    }
+    bool setPublished(bool on) override {
+        published = on;
+        return true;
+    }
+    bool takeChanged() override { return std::exchange(changed, false); }
+};
+
+// MIDI clock goes where the rig says: a missing destination is reported once
+// and used when it's plugged in; publishing is the rig's too.
+void testClockOutput() {
+    FakeClock clock;
+    Rig       rig;
+    Rack      rack;
+    Session::LoadReport report;
+    rig.session->load(rack, 48000.0, report);
+    RackController::Config config = rig.config();
+    config.clockOutput            = &clock;
+    config.virtualInputs          = {{"MIDI 2.0 In", MidiProtocol::Midi2}};
+    RackController       controller(*rig.session, *rig.engine, rig.midi, rig.factory, config);
+    const RackViewModel& view = controller.view();
+    controller.takeNotices();
+    controller.refreshPlaybackDevices();   // StageHand's own input isn't offered
+    CHECK(view.transport.clockDestinations == std::vector<std::string>{"IAC Bus 1"} && view.transport.clockOutput.empty());
+
+    controller.setClockOutput("IAC Bus 1");
+    controller.tick(0.1);
+    CHECK(clock.sendingTo == "IAC Bus 1" && rig.session->clockOutput() == "IAC Bus 1" && rig.session->rigModified());
+    CHECK(view.transport.clockOutput == "IAC Bus 1" && view.transport.clockConnected);
+    std::vector<std::string> said = controller.takeNotices();
+    CHECK(said.size() == 1 && said[0] == "MIDI clock: to IAC Bus 1");
+
+    controller.setClockOutput("Volca Beats");   // not plugged in
+    controller.tick(0.2);
+    CHECK(clock.sendingTo.empty() && !view.transport.clockConnected);
+    std::vector<std::string> notices = controller.takeNotices();
+    CHECK(notices.size() == 1 && notices[0].find("isn't connected") != std::string::npos);
+    clock.changed = true;   // something else came and went: said once
+    controller.tick(0.3);
+    CHECK(controller.takeNotices().empty());
+    clock.names.push_back("Volca Beats");
+    clock.changed = true;
+    controller.tick(0.4);
+    CHECK(clock.sendingTo == "Volca Beats" && view.transport.clockConnected);
+    notices = controller.takeNotices();
+    CHECK(notices.size() == 1 && notices[0] == "MIDI clock: to Volca Beats");
+
+    controller.setClockPublished(true);
+    controller.tick(0.5);
+    CHECK(clock.published && rig.session->clockPublished() && view.transport.clockPublished);
+    controller.setClockOutput("");
+    CHECK(clock.sendingTo.empty() && clock.published);
+}
+
 void testFindPlaybackDevice() {
     auto dev = [](std::initializer_list<const char*> names) {
         std::vector<PlaybackDevice> list;
@@ -2669,6 +2734,7 @@ int main() {
     testTransportControls();
     testFindPlaybackDevice();
     testClickRouting();
+    testClockOutput();
     testClickRetryAfterFailure();
     testRenameSequence();
     testRenameRow();

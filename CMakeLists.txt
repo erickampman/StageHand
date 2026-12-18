@@ -144,6 +144,7 @@ target_link_libraries(stagehand-session
 add_library(stagehand-app STATIC
     src/App/BeatNow.cpp
     src/App/FileDialog.cpp
+    src/App/MidiClock.cpp
     src/App/ParameterEditor.cpp
     src/App/RackController.cpp
     src/App/SequenceEditor.cpp)
@@ -357,6 +358,7 @@ stagehand_add_test(test-session  tests/SessionTests.cpp  stagehand-session)
 stagehand_add_test(test-rackcontroller tests/RackControllerTests.cpp stagehand-app)
 stagehand_add_test(test-sequenceeditor tests/SequenceEditorTests.cpp stagehand-app)
 stagehand_add_test(test-beatnow tests/BeatNowTests.cpp stagehand-app)
+stagehand_add_test(test-midiclock tests/MidiClockTests.cpp stagehand-app)
 stagehand_add_test(test-filedialog tests/FileDialogTests.cpp stagehand-app)
 if(TARGET stagehand-lib)   # real plugins: a note effect in front of an instrument (skips unless installed)
     stagehand_add_test(test-note-effects tests/NoteEffectTests.cpp stagehand-lib)

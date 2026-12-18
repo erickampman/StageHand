@@ -510,11 +510,63 @@ Implemented 2026-09-30 (milestone 6):
      port registration), it connects.
 - A device on another clock than the mains is bridged by PipeWire's
   resampler: a few ms of latency on the click, fine for a click.
-- Later: MIDI click out, MIDI clock out. (The count-in: docs/perform.md.)
+- Later: MIDI click out. MIDI clock out: section 8. (The count-in: docs/perform.md.)
 - Implemented 2026-09-30: `Engine::setClick()`, `AudioConfig::auxOutputChannels`
   and `AuxRouting` (JackBackend), `findPlaybackDevice()` and the routing in
   RackController; tests in EngineTests (timing, pitch, counts) and
   RackControllerTests (matching, hot-plug).
+
+## 8. MIDI clock out (2026-12-18)
+
+So a drum machine, an arpeggiator (KeyboardEDO's, once it follows clock) or
+another app keeps time with StageHand. StageHand leads; it doesn't follow
+clock.
+
+- **What's sent:** Timing Clock (0xF8), 24 a quarter note at the transport's
+  tempo (`Engine::Transport::tempoBpm`, quarter notes, not the counted beat:
+  6/8 at 120 is 180 quarters a minute); Start (0xFA) and Stop (0xFC) with
+  the transport. As UMP system messages (MT 0x1, group 1), which go to MIDI
+  1.0 and MIDI 2.0 receivers alike.
+- **When:** clock *k* is due when beat *k*/24 is heard: the published
+  position (`at`, `beatPosition`) carried on at the tempo, plus the output
+  latency, as the beat lights are (BeatNow). Recomputed from each block's
+  position, so a tempo change bends the clock with the sound. Start goes just
+  before clock 0, at bar 1 as heard; a count-in is the transport stopped, so
+  Start comes after it, with the plugins'.
+- **Stopped,** silent: Stop as the transport stops, then nothing until the
+  next start, as most DAWs do, so gear that ignores Start and Stop stops too.
+  (Changed 2026-12-18 after trying it: at first clocks ran on at the tempo,
+  the MIDI spec's advice, and a stopped StageHand kept sending.)
+- **Joining mid-song** (clock turned on, or a destination chosen, while it
+  runs): Song Position (0xF2) at the next sixteenth heard, then Continue
+  (0xFB), then the clocks from there. Past what Song Position reaches (16383
+  sixteenths), Start at the next beat.
+- **Late:** a clock more than a beat behind (the thread held up) is skipped,
+  not sent in a burst. A stop and start between two looks (a millisecond)
+  shows as the beat heard going back: Stop, then Start.
+- **Where:** a MIDI destination by name, and/or a source StageHand publishes,
+  "StageHand Clock", for apps to listen to. Both in the rig
+  (`"clockOutput"`, `"clockPublished"`; rig.md), the stage's as the click's
+  output is. A missing destination is reported once and opened when it
+  appears (MidiOutput hot-plug), as the click's device is. The ⋮ menu lists
+  them under the click's outputs.
+- **Threads:** `MidiClockSender` owns its own `PlatformMidiOutput` and a
+  thread that wakes at each clock and every millisecond (to see a start or a
+  stop), sending with `send()`; every call on the output, its own or the main
+  thread's, holds one lock. Nothing on the audio thread. The when is
+  `MidiClockPlan`, plain code with no timer, tested by stepping time.
+  `sendAt()` would hold each clock in the platform until its time, but
+  CoreMidiOutput doesn't schedule yet (uw-core), and a published source can't
+  be scheduled on CoreMIDI anyway.
+- **Measured** (2026-12-18, macOS, a 256-frame fake audio thread, CoreMIDI
+  loopback to "StageHand Clock"): clock spacing within 0.23 ms of the tempo's
+  at the median, 0.9 ms at the 95th percentile; 4 s at 120 then 90 BPM gave
+  exactly 7 beats between Start and Stop, and nothing after Stop. `kedo-midi-listen "StageHand Clock"`
+  (KeyboardEDO) shows what arrives.
+- Not yet: a per-destination offset (for a receiver that's late), following
+  an incoming clock, MIDI 2.0 Flex Data tempo.
+- Tests: MidiClockTests (the plan, the sender on a fake output),
+  RackControllerTests `testClockOutput`, the rig file tests.
 
 ## Proposed milestones
 

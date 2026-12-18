@@ -20,6 +20,8 @@
 
 #include "App/MidiMonitor.h"
 #include "uw/midi/PlatformMidiInput.h"
+#include "uw/midi/PlatformMidiOutput.h"
+#include "App/MidiClock.h"
 #include "Session/Session.h"
 
 #include "App/AppHost.h"
@@ -765,6 +767,13 @@ int runPlay(const Options& options) {
     config.rig                = true;   // an untitled set's own, empty
     config.clickRouting       = &backend;
     config.outputLatencySeconds = backend.outputLatencySeconds();   // started and connected by now
+    // MIDI clock out (docs/sequences.md, section 8): its own output and
+    // thread, sending only once the rig says where.
+    const std::unique_ptr<PlatformMidiOutput> clockMidi = PlatformMidiOutput::create(kAppName);
+    std::unique_ptr<MidiClockSender>          clock;
+    if (clockMidi) clock = std::make_unique<MidiClockSender>(*engine, *clockMidi, config.outputLatencySeconds);
+    else std::fprintf(stderr, "warning: no MIDI output, so no MIDI clock\n");
+    config.clockOutput = clock.get();
     config.lastPositionPath   = defaultLastPositionPath();
     // Devices plugged in later are opened as at start (opensByDefault()); not
     // when --midi named the inputs.

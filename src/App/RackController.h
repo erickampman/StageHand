@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "App/BeatNow.h"
+#include "App/MidiClock.h"
 #include "App/RackViewModel.h"
 #include "uw/audio/AuxRouting.h"
 #include "Engine/Engine.h"
@@ -96,6 +97,8 @@ public:
 
         // Where the click's outputs are connected (the backend); null: nowhere.
         AuxRouting* clickRouting = nullptr;
+        // Where MIDI clock goes (MidiClockSender); null: nowhere.
+        ClockOutput* clockOutput = nullptr;
 
         // `savingOff` (--no-save): nothing is ever saved.
         bool savingOff = false;
@@ -385,6 +388,10 @@ public:
     void setFlash(bool on);
     void testClick();                         // one blip now, on the click's output (connected for it if need be)
     void refreshPlaybackDevices();            // for the menu; call when it opens
+    // MIDI clock out (docs/sequences.md, section 8), the rig's: to a MIDI
+    // destination ("" = none), and/or a source other apps listen to.
+    void setClockOutput(const std::string& destination);
+    void setClockPublished(bool on);
 
     // --- the transport (docs/sequences.md, section 7) ---
     void startTransport();
@@ -586,6 +593,7 @@ private:
     // isn't tried again until the list really differs (a failed join on macOS
     // makes and destroys a private aggregate, itself a change: it would loop).
     void           routeClick(bool report, bool hotPlug = false);
+    void           routeClock(bool report);   // MIDI clock to where the rig says
     void           clickFailureNotice(const std::string& device, const std::string& mains);
     void           buildDock(double now);
     void           buildRig(double now, double dt);   // model.rig
@@ -673,6 +681,8 @@ private:
     std::string                                           clickFailedOn;     // the device a connect last failed on
     std::string                                           clickFailedList;   // the devices then (routeClick)
     std::vector<std::string>                              deviceNames;     // playback devices, for the menu
+    std::vector<std::string>                              clockDestinations;   // MIDI destinations, for the menu
+    bool                                                  clockMissing = false;   // its destination, reported
     bool                                                  scanned  = false;
     double                                                lastTick = -1.0;
     std::uint32_t                                         panicsSeen = 0;     // engine.panics().count, as of the last tick

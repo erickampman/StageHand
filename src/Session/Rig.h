@@ -57,6 +57,11 @@ struct Rig {
     // by name; "" = none chosen. The stage's, so the same in every song; each
     // rack says whether it clicks, and how loud (MetronomeSettings).
     std::string                      clickOutput;
+    // MIDI clock out (docs/sequences.md, section 8): a MIDI destination, by
+    // name ("" = none), and/or a source other apps listen to ("StageHand
+    // Clock"). The stage's, as the click's output is.
+    std::string                      clockOutput;
+    bool                             clockPublished = false;
 
     bool operator==(const Rig&) const = default;
 };

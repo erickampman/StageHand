@@ -7,6 +7,11 @@ All notable changes to StageHand. Versions follow the git tags; the format is
 
 ### Added
 
+- MIDI clock out: the beat lights' **⋮** menu sends MIDI clock to a MIDI device or port, and/or
+  publishes a "StageHand Clock" source for other apps. 24 clocks a quarter note at the tempo
+  while the transport runs, none while it's stopped; Start lands on bar 1 as heard (after any
+  count-in), Stop with the transport; turned on mid-song, it joins with Song Position and Continue. Saved in the rig
+  (`"clockOutput"`, `"clockPublished"`).
 - Audio effects on a row: an **FX** menu under each row's Editor runs CLAP audio effects after
   its plugin, in order, before its fader, meter and sends. Editor, Bypass, Move and Remove as in
   MIDI FX. Saved in the rack (`"audioEffects"`). A row's DSP share moves to the end of its name's

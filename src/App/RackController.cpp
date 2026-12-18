@@ -109,6 +109,7 @@ RackController::RackController(Session& runningSession, Engine& runningEngine, M
     onSong        = true;
     if (config.rig) useRig(Rig{});
     routeClick(true);
+    routeClock(true);
     refreshSources();
     tick(0.0);
 }
@@ -215,6 +216,7 @@ void RackController::tick(double now) {
     transport.startOnNote          = settings.startOnNote ? sourceLabel(settings.startOnNoteSource) : std::string{};
     transport.startOnNoteConnected = session.startOnNoteIssue().empty();
     if (config.clickRouting != nullptr && config.clickRouting->takeDevicesChanged()) routeClick(true, true);   // hot-plug
+    if (config.clockOutput != nullptr && config.clockOutput->takeChanged()) routeClock(true);
     const MetronomeSettings& metronome = session.metronome();
     transport.everyNote       = metronome.everyNote;
     transport.click           = metronome.click;
@@ -225,6 +227,10 @@ void RackController::tick(double now) {
     transport.clickConnected  = !clickDevice.empty();
     transport.clickJoinFailed = clickDevice.empty() && !clickFailedOn.empty();
     transport.playbackDevices = deviceNames;
+    transport.clockOutput       = session.clockOutput();
+    transport.clockConnected    = !session.clockOutput().empty() && !clockMissing;
+    transport.clockPublished    = session.clockPublished();
+    transport.clockDestinations = clockDestinations;
     if (const Engine::Panics panics = engine.panics(); panics.count != panicsSeen) {   // the button or the control
         panicsSeen = panics.count;
         panicAt    = now;
@@ -1780,10 +1786,48 @@ void RackController::testClick() {
 
 void RackController::refreshPlaybackDevices() {
     deviceNames.clear();
+    // Not StageHand's own inputs: the clock would come straight back in.
+    clockDestinations = config.clockOutput != nullptr ? config.clockOutput->destinations() : std::vector<std::string>{};
+    std::erase_if(clockDestinations, [this](const std::string& name) {
+        return std::any_of(config.virtualInputs.begin(), config.virtualInputs.end(),
+                           [&name](const auto& input) { return input.first == name; });
+    });
+    model.transport.clockDestinations = clockDestinations;
     if (config.clickRouting == nullptr) return;
     for (const PlaybackDevice& d : config.clickRouting->playbackDevices()) deviceNames.push_back(d.name);
     model.transport.playbackDevices = deviceNames;
     model.transport.mainDevice      = config.clickRouting->mainDevice();
+}
+
+void RackController::setClockOutput(const std::string& destination) {
+    session.setClockOutput(destination);   // the rig's: every song's
+    clockMissing = false;                  // a new choice: report afresh
+    routeClock(true);
+    if (!destination.empty() && !clockMissing) notice("MIDI clock: to " + destination);
+}
+
+void RackController::setClockPublished(bool on) {
+    session.setClockPublished(on);
+    routeClock(true);
+    if (on && session.clockPublished())
+        notice(std::string("MIDI clock: other apps can listen to '") + MidiClockSender::kPublishedName + "'");
+}
+
+// A missing destination is reported once, and opened when it appears.
+void RackController::routeClock(bool report) {
+    ClockOutput* const out = config.clockOutput;
+    if (out == nullptr) return;
+    const std::string& destination = session.clockOutput();
+    if (!out->setPublished(session.clockPublished()) && report)
+        notice(std::string("MIDI clock: couldn't publish '") + MidiClockSender::kPublishedName + "'");
+    if (out->setDestination(destination)) {
+        if (clockMissing && report) notice("MIDI clock: to " + destination);
+        clockMissing = false;
+        return;
+    }
+    if (report && !clockMissing)
+        notice("MIDI clock: '" + destination + "' isn't connected; the clock goes there when it is");
+    clockMissing = true;
 }
 
 // Never the main outputs by default: a click the audience hears is worse than
@@ -2178,6 +2222,7 @@ void RackController::useRig(const Rig& rig) {
     session.loadRig(rig, session.loadedSampleRate(), report);
     for (const std::string& warning : report.warnings) notice(warning);
     routeClick(true);   // the click plays where this rig says
+    routeClock(true);   // and the MIDI clock goes where it says
 }
 
 // --- replacing the set --------------------------------------------------------------------
@@ -2294,6 +2339,7 @@ bool RackController::switchRack(std::unique_ptr<PreparedRack>& next, const std::
         if (fromDisk || edited) session.markModified();   // its edits, still unsaved
     }
     routeClick(true);
+    routeClock(true);
     ++generation;   // sequence windows close
     for (const std::string& warning : warnings) notice(warning);
     for (const std::string& warning : report.warnings) notice(warning);
