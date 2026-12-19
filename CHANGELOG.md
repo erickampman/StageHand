@@ -5,6 +5,8 @@ All notable changes to StageHand. Versions follow the git tags; the format is
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-19
+
 ### Added
 
 - **● at Start** on each looper's row: the looper arms itself when its song comes in, so a loop
