@@ -644,6 +644,17 @@ void UiWidget::drawMenu() {
             action();
         });
     }
+    // Cut off by the window: say so at the cut edge; a click there scrolls a page.
+    const float maxScroll = totalH - visibleH, page = std::max(kMenuItemH, listBottom - listTop - kMenuItemH);
+    const auto  more      = [&](float y, const char* text, float step) {
+        box(m.x + 1.0f, y, m.w - 2.0f, kMenuItemH, kPanel);
+        label(m.x + m.w / 2, y + kMenuItemH / 2, text, 12.0f, kDim, ALIGN_CENTER | ALIGN_MIDDLE);
+        region(m.x, y, m.w, kMenuItemH, [this, step, maxScroll](const Press&) {
+            menu->scroll = std::clamp(menu->scroll + step, 0.0f, maxScroll);
+        });
+    };
+    if (m.scroll > 0.5f) more(listTop, "\xE2\x96\xB2 more", -page);                                     // U+25B2
+    if (m.scroll < maxScroll - 0.5f) more(listBottom - kMenuItemH, "\xE2\x96\xBC more", page);          // U+25BC
     restore();
 }
 

@@ -185,21 +185,21 @@ The rig is the same in every song of a set, so a song switch never reloads its e
 
 **The MIDI button** beside Panic holds the transport's triggers (Learn Start/Stop, Learn Start, Learn Stop) and **Start on first note**: while stopped, the first note from the chosen input starts the transport, with beat 1 on that note.
 
-**The ⋮ menu** after the beat lights:
+**The ⋮ menu** after the beat lights. The count-in, the click and MIDI clock each open their own menu (▸), which shows what's chosen. **◂ Back** returns to the ⋮ menu.
 - **What the lights count**: the beats (6/8 counts two, 7/8 seven), or every note.
-- **The click**: off, or a level from -24 to 0 dB, and its output. The click has its own output, never mixed into the mains, so it can go to your in-ear mix while the PA gets the band. **Test the click** plays one blip, to check where it's heard.
-- **The count-in** ([Count-in](#count-in)).
 - **Flash the window's edge on each beat**: the whole border flashes, brighter on the downbeat, readable from across the stage.
-- **MIDI clock**: StageHand sends MIDI clock, so a drum machine, an arpeggiator or another app keeps time with it. Send it **to** a MIDI device or port, and/or tick **MIDI clock for other apps**, which makes a source named "StageHand Clock" for other programs to listen to. Like the click's output, this is the rig's choice, the same in every song.
+- **Count-in ▸** ([Count-in](#count-in)).
+- **Click ▸**: off, or a level from -24 to 0 dB, and its output. The click has its own output, never mixed into the mains, so it can go to your in-ear mix while the PA gets the band. **Test the click** plays one blip, to check where it's heard.
+- **MIDI clock ▸**: StageHand sends MIDI clock, so a drum machine, an arpeggiator or another app keeps time with it. Send it **to** a MIDI device or port, and/or tick **MIDI clock for other apps**, which makes a source named "StageHand Clock" for other programs to listen to. Like the click's output, this is the rig's choice, the same in every song.
 
-The clock runs only while the transport runs: **Start** lands on bar 1 as you hear it (after any count-in), and after **Stop** nothing is sent until the next Start, unless you tick **MIDI clock while stopped** in the same menu: then the clock keeps going at the tempo after Stop, so an arpeggiator or drum machine you start on its own (KeyboardEDO's Space, say) keeps StageHand's tempo. Start still comes just before the first clock when the transport starts. Choose a device that isn't plugged in and the clock goes there when it is. Set the receiver to follow external or MIDI clock.
+The clock runs only while the transport runs: **Start** lands on bar 1 as you hear it (after any count-in), and after **Stop** nothing is sent until the next Start, unless you tick **MIDI clock while stopped** in the MIDI clock menu: then the clock keeps going at the tempo after Stop, so an arpeggiator or drum machine you start on its own (KeyboardEDO's Space, say) keeps StageHand's tempo. Start still comes just before the first clock when the transport starts. Choose a device that isn't plugged in and the clock goes there when it is. Set the receiver to follow external or MIDI clock.
 
 The ⋮ turns amber when the click is on but its output isn't there, and the menu says why it's silent. On a Mac the click's device is joined to the main output's, which a Multi-Output or Aggregate Device can't be: put the mains on a single device.
 :::
 
 ::: {.callout .callout-note .card}
 ## Count-in {#count-in}
-Each song can count in before bar 1: **off, half a bar, 1 bar or 2 bars**, chosen in the ⋮ menu and saved with the rack.
+Each song can count in before bar 1: **off, half a bar, 1 bar or 2 bars**, chosen in the ⋮ menu's **Count-in ▸** and saved with the rack.
 - Start begins the count-in; **bar 1 lands right after it**, with everything that starts with the song.
 - The count-in always clicks, even in a song whose click is off.
 - The tempo shows "Count-in 2 … 1", and the beat lights turn amber.

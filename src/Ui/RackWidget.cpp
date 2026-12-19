@@ -848,7 +848,8 @@ void RackWidget::drawTransport(float x) {
     region(dotsX, 8.0f, moreX + 14.0f - dotsX, 28.0f, [this, moreX](const Press&) { openMetronomeMenu(moreX, topH()); });
 }
 
-// The lights' count, and the click: on, level, and its output device.
+// The ⋮ menu: what the lights count and the edge flash here; the count-in, the
+// click and MIDI clock each a submenu, so the whole fits a short window.
 void RackWidget::openMetronomeMenu(float x, float y) {
     controller.refreshPlaybackDevices();   // devices come and go
     const TransportModel& t = controller.view().transport;
@@ -860,25 +861,81 @@ void RackWidget::openMetronomeMenu(float x, float y) {
     m.items.push_back(MenuItem{"Count the beats (6/8: 2, 7/8: 7)", [this] { controller.setMetronomeCount(false); },
                                !t.everyNote});
     m.items.push_back(MenuItem{"Count every note (6/8: 6)", [this] { controller.setMetronomeCount(true); }, t.everyNote});
+    // The edge flash (docs/perform.md): this song's.
+    m.items.push_back(MenuItem{"Flash the window's edge on each beat", [this, on = t.flash] { controller.setFlash(!on); },
+                               t.flash});
+
+    // The count-in (docs/perform.md): this song's, before bar 1 at a start.
+    const std::string countIn = t.countInBars == 0.0   ? "off"
+                                : t.countInBars == 0.5 ? "half a bar"
+                                : t.countInBars == 1.0 ? "1 bar"
+                                                       : "2 bars";
+    m.items.push_back(MenuItem{"Count-in: " + countIn + "  \xE2\x96\xB8", [this, x, y] { openCountInMenu(x, y); }});
+
+    std::string click = "off";
+    if (t.click) {
+        click = std::to_string(static_cast<int>(std::lround(t.clickLevelDb))) + " dB";
+        if (!t.clickOutput.empty()) click += " to " + t.clickOutput;
+    }
+    MenuItem clickItem{"Click: " + click + "  \xE2\x96\xB8", [this, x, y] { openClickMenu(x, y); }};
+    clickItem.warn = t.click && (t.clickOutput.empty() || t.clickJoinFailed || !t.clickConnected);
+    m.items.push_back(clickItem);
+    if (const std::string why = clickSilence(t); !why.empty()) m.items.push_back(MenuItem{"   " + why, {}});
+    m.items.push_back(MenuItem{"Test the click (one blip now)",
+                               t.clickOutput.empty() ? std::function<void()>{} : [this] { controller.testClick(); }});
+
+    std::string clock;
+    if (!t.clockOutput.empty()) clock = "to " + t.clockOutput;
+    if (t.clockPublished) clock += std::string(clock.empty() ? "" : ", ") + "for other apps";
+    if (clock.empty()) clock = "off";
+    else if (t.clockWhileStopped) clock += ", while stopped";
+    m.items.push_back(MenuItem{"MIDI clock: " + clock + "  \xE2\x96\xB8", [this, x, y] { openClockMenu(x, y); }});
+    openMenu(std::move(m));
+}
+
+// Why the click is silent, or "" when it isn't (or is off).
+std::string RackWidget::clickSilence(const TransportModel& t) {
+    if (!t.click) return "";
+    if (t.clickOutput.empty()) return "Silent: choose an output (Click \xE2\x96\xB8)";
+    if (t.clickJoinFailed) return "Silent: can't join its output to the main output's";
+    if (!t.clickConnected) return "Silent: its output isn't connected";
+    if (!t.running) return "Sounds while the transport runs (Space)";
+    return "";
+}
+
+void RackWidget::openCountInMenu(float x, float y) {
+    const TransportModel& t = controller.view().transport;
+    Menu                  m;
+    m.x     = x;
+    m.y     = y;
+    m.w     = 420.0f;
+    m.title = "Count-in (this song)";
+    m.items.push_back(MenuItem{"\xE2\x97\x82 Back", [this, x, y] { openMetronomeMenu(x, y); }});
+    for (const auto& [bars, text] : {std::pair{0.0, "No count-in"}, {0.5, "Count-in: half a bar"}, {1.0, "Count-in: 1 bar"},
+                                    {2.0, "Count-in: 2 bars"}})
+        m.items.push_back(MenuItem{text, [this, b = bars] { controller.setCountIn(b); }, t.countInBars == bars});
+    openMenu(std::move(m));
+}
+
+// The click: on, level, and its output device.
+void RackWidget::openClickMenu(float x, float y) {
+    controller.refreshPlaybackDevices();
+    const TransportModel& t = controller.view().transport;
+    Menu                  m;
+    m.x     = x;
+    m.y     = y;
+    m.w     = 420.0f;
+    m.title = "Click";
+    m.items.push_back(MenuItem{"\xE2\x97\x82 Back", [this, x, y] { openMetronomeMenu(x, y); }});
     // One choice: no click, or a click at a level (choosing a level turns it on).
     m.items.push_back(MenuItem{"No click", [this] { controller.setClick(false); }, !t.click});
     for (const float db : {-24.0f, -18.0f, -12.0f, -6.0f, 0.0f})
         m.items.push_back(MenuItem{"Click at " + std::to_string(static_cast<int>(db)) + " dB",
                                    [this, db] { controller.setClickLevel(db); },
                                    t.click && std::fabs(t.clickLevelDb - db) < 0.5f});
-    // The count-in (docs/perform.md): this song's, before bar 1 at a start.
-    for (const auto& [bars, text] : {std::pair{0.0, "No count-in"}, {0.5, "Count-in: half a bar"}, {1.0, "Count-in: 1 bar"},
-                                    {2.0, "Count-in: 2 bars"}})
-        m.items.push_back(MenuItem{text, [this, b = bars] { controller.setCountIn(b); }, t.countInBars == bars});
-    // The edge flash (docs/perform.md): this song's.
-    m.items.push_back(MenuItem{"Flash the window's edge on each beat", [this, on = t.flash] { controller.setFlash(!on); },
-                               t.flash});
     // Why it's silent, where it's plain to see.
-    if (t.click && t.clickOutput.empty()) m.items.push_back(MenuItem{"   Silent: choose an output below", {}});
-    else if (t.click && t.clickJoinFailed)
-        m.items.push_back(MenuItem{"   Silent: can't join its output to the main output's", {}});
-    else if (t.click && !t.clickConnected) m.items.push_back(MenuItem{"   Silent: its output isn't connected", {}});
-    else if (t.click && !t.running) m.items.push_back(MenuItem{"   Sounds while the transport runs (Space)", {}});
+    if (const std::string why = clickSilence(t); !why.empty())
+        m.items.push_back(MenuItem{"   " + (t.clickOutput.empty() ? std::string("Silent: choose an output below") : why), {}});
     m.items.push_back(MenuItem{"Test the click (one blip now)",
                                t.clickOutput.empty() ? std::function<void()>{} : [this] { controller.testClick(); }});
     bool listed = false;
@@ -891,7 +948,18 @@ void RackWidget::openMetronomeMenu(float x, float y) {
     if (!t.clickOutput.empty() && !listed)
         m.items.push_back(MenuItem{"Click output: " + t.clickOutput + " (not connected)", {}, true});
     if (t.playbackDevices.empty()) m.items.push_back(MenuItem{"No playback devices found", {}});
-    // MIDI clock out (docs/sequences.md, section 8): the rig's, as the click's output is.
+    openMenu(std::move(m));
+}
+
+// MIDI clock out (docs/sequences.md, section 8): the rig's, as the click's output is.
+void RackWidget::openClockMenu(float x, float y) {
+    const TransportModel& t = controller.view().transport;
+    Menu                  m;
+    m.x     = x;
+    m.y     = y;
+    m.w     = 420.0f;
+    m.title = "MIDI clock (the rig's, in every song)";
+    m.items.push_back(MenuItem{"\xE2\x97\x82 Back", [this, x, y] { openMetronomeMenu(x, y); }});
     m.items.push_back(MenuItem{"No MIDI clock to a device", [this] { controller.setClockOutput(""); },
                                t.clockOutput.empty()});
     bool clockListed = false;

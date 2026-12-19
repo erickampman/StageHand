@@ -248,6 +248,10 @@ private:
     void openSwitchMenu(float x, float y);   // File > Setlist settings...
     void openTransportMenu(float x, float y);
     void openMetronomeMenu(float x, float y);
+    void openCountInMenu(float x, float y);
+    void openClickMenu(float x, float y);
+    void openClockMenu(float x, float y);
+    static std::string clickSilence(const TransportModel& t);
     void proceed(FileAction action);
     void saveAsThen(std::function<void()> then, const std::string& title = "Save the set as");
     std::string startFolder() const;   // beside the set, else ~/Racks, else home
