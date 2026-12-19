@@ -475,8 +475,8 @@ Implemented 2026-09-30 (milestone 6):
   12/8 four; any other meter its notes: 7/8 seven), or every note (6/8 six).
   One rule for both, `metronomePulse()` in Core/TimeInfo.h.
 - **The click** has its own output pair, `click_L`/`click_R`, never mixed into
-  the main outputs and never connected automatically. The same menu has one
-  choice for it, No click or Click at -24 to 0 dB (choosing a level turns it
+  the main outputs and never connected automatically. The same menu (its
+  Click ▸ submenu since 2026-12-18) has one choice for it, No click or Click at -24 to 0 dB (choosing a level turns it
   on), a Test the click item (one blip at once, running or not, to check
   where it's heard), and its output (choosing one turns it on too): any playback
   device (e.g. the laptop's headphone jack while the mains go to an
@@ -518,7 +518,8 @@ Implemented 2026-09-30 (milestone 6):
 
 ## 8. MIDI clock out (2026-12-18)
 
-So a drum machine, an arpeggiator (KeyboardEDO's, once it follows clock) or
+So a drum machine, an arpeggiator (KeyboardEDO's follows clock since
+2026-12-18: its Sync, MIDI Clock) or
 another app keeps time with StageHand. StageHand leads; it doesn't follow
 clock.
 
@@ -548,7 +549,8 @@ clock.
   started with its own Space while StageHand is stopped (its Space and the
   sender's Start/Stop are one switch, last command wins), keeps StageHand's
   tempo: its steps come only on clocks. Many drum machines offer the same.
-  The ⋮ menu's "MIDI clock while stopped" item, under the destinations.
+  The "MIDI clock while stopped" item in the ⋮ menu's MIDI clock ▸ submenu,
+  under the destinations.
 - **Joining mid-song** (clock turned on, or a destination chosen, while it
   runs): Song Position (0xF2) at the next sixteenth heard, then Continue
   (0xFB), then the clocks from there. Past what Song Position reaches (16383
@@ -560,8 +562,11 @@ clock.
   "StageHand Clock", for apps to listen to. Both in the rig
   (`"clockOutput"`, `"clockPublished"`; rig.md), the stage's as the click's
   output is. A missing destination is reported once and opened when it
-  appears (MidiOutput hot-plug), as the click's device is. The ⋮ menu lists
-  them under the click's outputs, then the clocking-while-stopped choice.
+  appears (MidiOutput hot-plug), as the click's device is. The ⋮ menu's
+  MIDI clock ▸ submenu lists them, then the clocking-while-stopped choice.
+  (Until 2026-12-18 they were in the ⋮ menu itself, under the click's
+  outputs; the count-in, the click and the clock became submenus so the menu
+  fits a short window. The ⋮ menu's own MIDI clock ▸ line shows what's chosen.)
 - **Threads:** `MidiClockSender` owns its own `PlatformMidiOutput` and a
   thread that wakes at each clock and every millisecond (to see a start or a
   stop), sending with `send()`; every call on the output, its own or the main

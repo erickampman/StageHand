@@ -26,6 +26,10 @@ All notable changes to StageHand. Versions follow the git tags; the format is
 
 ### Changed
 
+- The beat lights' **⋮** menu is shorter, so it fits a short window: the count-in, the click
+  and MIDI clock each open a menu of their own (**Count-in ▸**, **Click ▸**, **MIDI clock ▸**),
+  which shows what's chosen; **◂ Back** returns. A menu cut off by the window says so with
+  "▲ more" or "▼ more" at the cut edge; a click there scrolls a page.
 - The looper's wording: its length reads **Tap to end** (was "By press"); the footswitch menu
   says the switch is optional, that the row's record button does the same, which looper it
   works, and what a tap and a hold do, as greyed notes under its choices. The current looper is

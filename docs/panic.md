@@ -135,7 +135,8 @@ MIDI-2.0-only ports). It clears the held notes, the held pedals and the
 audition voices, and `SequenceSet::forgetSounding()` makes sequences and
 loopers forget their sounding notes, so no stray note-off follows. Within
 `kPanicCutSeconds` (2 s, on the block clock) of the last Panic, CC 120 comes
-first on each channel and every row's plugin and bus effect is reset
+first on each channel and every row's plugin, MIDI and audio effects (the
+latter added 2026-12-14) and every bus effect is reset
 (`HostedPlugin::reset()`, a new audio-thread call, default no-op;
 `ClapPlugin::reset()` calls CLAP's `reset()` while active). With no graph it
 still counts. `Engine::panics()` publishes the count and whether the last cut

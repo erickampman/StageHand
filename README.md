@@ -28,9 +28,10 @@ has the source only.
 - **Built for the stage.** Large, high-contrast controls on a dark window; faders that move only when
   dragged, so a stray click changes nothing; song switches that let the last song's reverb ring out;
   a Perform view with nothing on it to knock by accident; Panic.
-- **A whole rig in one window.** Racks of plugins with their own inputs, filters and MIDI effects,
-  effect buses shared by every song, sequences and loopers with count-in, and control links from
-  hardware knobs to any plugin's parameters.
+- **A whole rig in one window.** Racks of plugins with their own inputs, filters, MIDI effects
+  and audio effects, effect buses shared by every song, sequences and loopers with count-in, MIDI
+  clock out for drum machines and arpeggiators, and control links from hardware knobs to any
+  plugin's parameters.
 - **One file per gig.** A set is a `.setlist` package holding every song's rack and every plugin's
   settings, and StageHand reopens the last set where you left it.
 
