@@ -444,19 +444,35 @@ void testLoopers(const fs::path& dir) {
     loop.fixedLength = 4;
     loop.fixedInBars = true;
     loop.cleanup     = false;
+    loop.recordAtStart = true;
     LooperSetup free;   // the defaults, but quantize off
     free.id       = "free";
     free.name     = "Free";
     free.quantize = 0.0;
-    rack.loopers  = {loop, free};
+    LooperSetup tapBeat;   // Tap to end, rounded up to the beat, starting at the bar
+    tapBeat.id          = "tapbeat";
+    tapBeat.name        = "Tap beat";
+    tapBeat.fixedInBars = false;
+    rack.loopers  = {loop, free, tapBeat};
     const std::string path = (dir / "Loops.rack").string();
     CHECK(saveRack(path, rack).ok);
     const std::string text = readText(dir / "Loops.rack/rack.json");
     CHECK(text.find("\"quantize\": \"1/2\"") != std::string::npos && text.find("\"bars\": 4") != std::string::npos);
     CHECK(text.find("\"quantize\": \"off\"") != std::string::npos);
     CHECK(text.find("\"cleanup\": false") != std::string::npos && text.find("\"cleanup\": true") == std::string::npos);
+    CHECK(text.find("\"recordAtStart\": true") != std::string::npos &&
+          text.find("\"recordAtStart\": false") == std::string::npos);   // the default left out
+    CHECK(text.find("\"tapEnd\": \"beat\"") != std::string::npos &&
+          text.find("\"tapEnd\": \"bar\"") == std::string::npos);   // only where it differs from "start"
     Rack back;
     CHECK(loadRack(path, back).ok && back.loopers == rack.loopers);
+
+    // Saved before "tapEnd": a tap rounds as "start" says, as it did.
+    writeText(dir / "OldTap.rack/rack.json", R"({"format":"stagehand-rack","version":2,"slots":[],
+        "loopers":[{"id":"a","start":"beat"},{"id":"b","start":"bar"}]})");
+    Rack old;
+    CHECK(loadRack((dir / "OldTap.rack").string(), old).ok && old.loopers.size() == 2 &&
+          !old.loopers[0].fixedInBars && old.loopers[1].fixedInBars);
 
     writeText(dir / "BadLoop.rack/rack.json", R"({"format":"stagehand-rack","version":2,
         "slots":[],"loopers":[{"id":"loop","targets":["ghost"]}]})");

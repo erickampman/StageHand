@@ -40,8 +40,10 @@ struct Rig {
     std::shared_ptr<LooperRuntime> rt;
     std::uint64_t                  frame  = 0;   // the next block's first frame
 
-    explicit Rig(CompiledLooper looper, bool startTransport = true, std::size_t capacity = LooperRuntime::kMaxNotes)
+    explicit Rig(CompiledLooper looper, bool startTransport = true, std::size_t capacity = LooperRuntime::kMaxNotes,
+                 bool armAtStart = false)
         : rt(std::make_shared<LooperRuntime>(capacity)) {
+        rt->armAtStart.store(armAtStart);
         SlotConfig slot;
         slot.plugin                = plugin;
         slot.midiFilter.allSources = false;
@@ -69,6 +71,24 @@ struct Rig {
         looper.input   = kKeys;
         engine->commitSequences(std::make_unique<SequenceSet>(std::vector<CompiledSequence>{}, TransportControl{},
                                                               std::vector<CompiledLooper>{looper}));
+    }
+
+    // A song switch to a song with this looper, new and empty (rt is now its runtime).
+    void switchTo(CompiledLooper looper, bool armAtStart, const Engine::SwitchPlan& plan) {
+        rt = std::make_shared<LooperRuntime>();
+        rt->armAtStart.store(armAtStart);
+        looper.source  = kLoop;
+        looper.runtime = rt;
+        looper.input   = kKeys;
+        SlotConfig slot;
+        slot.plugin                = plugin;
+        slot.midiFilter.allSources = false;
+        slot.midiFilter.source     = kInvalidMidiSource;
+        slot.sequenceSources       = {kLoop};
+        engine->commitSwitch(std::make_unique<EngineGraph>(std::vector<SlotConfig>{slot}),
+                             std::make_unique<SequenceSet>(std::vector<CompiledSequence>{}, TransportControl{},
+                                                           std::vector<CompiledLooper>{looper}),
+                             plan);
     }
 
     void block() {
@@ -477,9 +497,109 @@ void testArmWithCountIn() {
     CHECK(!cancelled.engine->transport().running && cancelled.state() == LooperState::Empty);
 }
 
+// Tap to end's rounding is its own (docs/looper.md, 9): to the beat with a
+// start at the bar, and to the bar with a start at the beat.
+void testTapEndRounding() {
+    {
+        CompiledLooper settings;
+        settings.atBar       = true;    // starts at bar 2 (beat 4)
+        settings.quantize    = 0.0;
+        settings.fixedInBars = false;   // the tap rounds up to the beat
+        Rig rig(settings);
+        rig.command(LooperCommand::Press, 1.5);
+        rig.play(60, 4.5, 5.0);
+        rig.command(LooperCommand::Press, 9.3);   // ends at beat 10: 6 beats
+        rig.runTo(12.0);
+        CHECK(rig.state() == LooperState::Playing && rig.rt->length.load() == 6.0 && rig.heardAt(true, 60, 10.5));
+    }
+    {
+        CompiledLooper settings;
+        settings.atBar       = false;   // starts at beat 2
+        settings.quantize    = 0.0;
+        settings.fixedInBars = true;    // the tap rounds up to the bar
+        Rig rig(settings);
+        rig.command(LooperCommand::Press, 1.5);
+        rig.play(60, 2.5, 3.0);
+        rig.command(LooperCommand::Press, 5.3);   // 3.3 beats played: a bar, 4
+        rig.runTo(8.0);
+        CHECK(rig.state() == LooperState::Playing && rig.rt->length.load() == 4.0 && rig.heardAt(true, 60, 6.5));
+    }
+}
+
+// ● at Start (docs/looper.md, 19): a looper whose song comes in arms itself,
+// once, and never starts the transport.
+void testRecordAtStart() {
+    CompiledLooper settings;
+    settings.atBar       = true;
+    settings.quantize    = 0.0;
+    settings.fixedLength = 1;
+
+    {   // Opened with the transport stopped: armed, waiting; Start records from its first beat.
+        Rig rig(settings, false, LooperRuntime::kMaxNotes, true);
+        rig.block();
+        rig.block();
+        CHECK(!rig.engine->transport().running && rig.state() == LooperState::Armed);
+        rig.engine->sendTransportCommand(Engine::TransportCommand::Start);   // in the block at frame beat 0.04
+        rig.block();
+        CHECK(rig.engine->transport().running && rig.state() == LooperState::Recording);
+        rig.play(60, 0.54, 1.04);   // loop beat 0.5
+        rig.runTo(5.0);
+        CHECK(rig.rt->length.load() == 4.0 && rig.heardAt(true, 60, 4.54));
+    }
+    {   // Taken up while the transport runs: from the next bar. Taken once: cleared, it stays empty.
+        Rig rig(settings);
+        rig.runTo(1.5);
+        rig.rt->armAtStart.store(true);
+        rig.set(settings);
+        rig.block();
+        CHECK(rig.state() == LooperState::Armed);
+        rig.play(60, 4.5, 5.0);
+        rig.runTo(9.0);
+        CHECK(rig.state() == LooperState::Playing && rig.rt->length.load() == 4.0 && rig.heardAt(true, 60, 8.5));
+        rig.engine->sendLooperCommand(kLoop, LooperCommand::Clear);
+        rig.block();
+        rig.set(settings);
+        rig.runTo(14.0);
+        CHECK(rig.state() == LooperState::Empty);
+    }
+    {   // A switch at the next bar, the transport running on: it records from the switch's bar.
+        Rig rig(CompiledLooper{});
+        rig.runTo(1.5);
+        Engine::SwitchPlan plan;
+        plan.atNextBar = true;
+        rig.switchTo(settings, true, plan);
+        rig.runTo(3.5);
+        CHECK(rig.state() == LooperState::Empty);   // the new song isn't in yet
+        rig.play(60, 4.5, 5.0);
+        rig.runTo(9.0);
+        CHECK(rig.state() == LooperState::Playing && rig.rt->length.load() == 4.0 && rig.heardAt(true, 60, 8.5));
+    }
+    {   // Without ● at Start the new song's looper waits for a tap.
+        Rig rig(CompiledLooper{});
+        rig.runTo(1.5);
+        Engine::SwitchPlan plan;
+        plan.atNextBar = true;
+        rig.switchTo(settings, false, plan);
+        rig.runTo(9.0);
+        CHECK(rig.state() == LooperState::Empty);
+    }
+    {   // A switch that stops the transport leaves it armed, for the next Start.
+        Rig rig(CompiledLooper{});
+        rig.runTo(1.5);
+        Engine::SwitchPlan plan;
+        plan.stopTransport = true;
+        rig.switchTo(settings, true, plan);
+        rig.block();
+        rig.block();
+        CHECK(!rig.engine->transport().running && rig.state() == LooperState::Armed);
+    }
+}
+
 } // namespace
 
 int main() {
+    testRecordAtStart();
+    testTapEndRounding();
     testRecordByPress();
     testFixedLength();
     testOverdubAndTap();

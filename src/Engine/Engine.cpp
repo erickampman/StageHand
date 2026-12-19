@@ -547,6 +547,7 @@ void Engine::adoptSequences(const AudioCallbackContext& ctx, bool switching) noe
     makeSequenceBlock(ctx);
     SequenceSet::Block& block = sequenceBlock;
 
+    bool adopted = false;
     if (!holdSwitch && pendingSequences.load(std::memory_order_acquire) != nullptr &&
         (currentSequences == nullptr || retiredSequences.canPush())) {
         if (SequenceSet* next = pendingSequences.exchange(nullptr, std::memory_order_acq_rel)) {
@@ -554,10 +555,20 @@ void Engine::adoptSequences(const AudioCallbackContext& ctx, bool switching) noe
             sequenceEventCount += next->adoptFrom(currentSequences, block, sequenceEvents, kMaxSequenceEvents);
             if (currentSequences != nullptr) retiredSequences.push(currentSequences);   // room checked above
             currentSequences = next;
+            adopted          = true;
         }
     }
     if (switching && countIn.active) cancelCountIn(0);   // the old song's count-in
-    if (switching) applySwitch(ctx);   // before this block's commands: they act on the new song
+    // Before this block's commands: they act on the new song.
+    const double songStart = switching ? applySwitch(ctx) : -1.0;
+    // ● at Start (docs/looper.md, 19): the new song's loopers arm, recording from
+    // its first bar, or the next bar or beat, or when the transport starts.
+    // After the switch, so one that stops the transport leaves them armed.
+    if (adopted) {
+        SequenceSet::Block at = block;
+        if (songStart >= 0.0) at.beat = songStart;
+        currentSequences->armLoopersAtStart(at, clock.running && !clock.stopPending, songStart >= 0.0);
+    }
     TransportCommand transport;
     while (transportCommands.pop(transport)) transportAction(ctx, transport, 0);
     QueuedCommand queued;
@@ -746,13 +757,13 @@ bool Engine::takeSwitch(const AudioCallbackContext& ctx) noexcept {
 
 // The switch's transport: stopped, or running on with the new rack's At Start
 // sequences from the next bar (the switch's own, when it's at one).
-void Engine::applySwitch(const AudioCallbackContext& ctx) noexcept {
-    if (!clock.running || clock.stopPending) return;
+double Engine::applySwitch(const AudioCallbackContext& ctx) noexcept {
+    if (!clock.running || clock.stopPending) return -1.0;
     if (armedSwitch.plan.stopTransport) {
         stopTransport(0);
-        return;
+        return -1.0;
     }
-    if (currentSequences == nullptr) return;
+    if (currentSequences == nullptr) return -1.0;
     double bar = switchBar;
     if (bar < 0.0) {
         const TimeInfo now      = timeAt(ctx, 0);
@@ -762,6 +773,7 @@ void Engine::applySwitch(const AudioCallbackContext& ctx) noexcept {
     SequenceSet::Block at = sequenceBlock;
     at.beat               = bar;
     currentSequences->transportStarted(at);
+    return bar;
 }
 
 // Take the MIDI captured before this block started, placed one period behind

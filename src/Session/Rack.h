@@ -95,8 +95,9 @@ struct LooperSetup {
     double                   quantize    = 0.25;   // in beats; 0 = off (the played timing)
     bool                     atBar       = true;   // start, end and stop at a bar, else a beat
     std::uint32_t            fixedLength = 0;      // 0 = ended by a press
-    bool                     fixedInBars = true;
+    bool                     fixedInBars = true;   // with 0: Tap to end rounds up to the bar, else the beat
     bool                     cleanup     = true;   // fat fingers' slips not played (docs/looper.md, 7c)
+    bool                     recordAtStart = false;   // arms itself when its song comes in (docs/looper.md, 19)
 
     bool operator==(const LooperSetup&) const = default;
 };

@@ -280,9 +280,11 @@ additive field, so the format version doesn't change.
 | `channels` | all | The channels it records, 1-16 |
 | `targets` | none | The slots it plays into; each must be one of the rack's |
 | `quantize` | `"1/4"` (a sixteenth: a quarter of a quarter note) | Quarter notes, as `"1/4"`, `"1"`, `"2"`..., or `"off"` (whatever the meter) |
-| `start` | `"bar"` | `"bar"` or `"beat"`: where it starts, ends and stops |
+| `start` | `"bar"` | `"bar"` or `"beat"`: where it starts and stops (a press's end: `tapEnd`) |
 | `length` | none: ended by a press | `{"bars": N}` or `{"beats": N}` |
+| `tapEnd` | as `start` | With no `length`: what a press's end is rounded up to, `"bar"` or `"beat"` (docs/looper.md, 9). Added 2026-12-19; additive. Written only when it differs from `start` |
 | `cleanup` | `true` | Fat fingers' slips left out (docs/looper.md, 7c); written only when `false` |
+| `recordAtStart` | `false` | ● at Start: arms itself when its song comes in (docs/looper.md, 19). Added 2026-12-19; additive, so the format version is unchanged. Written only when `true` |
 
 ## Transport
 

@@ -501,6 +501,7 @@ void RackController::buildLoopers() {
         row.fixedLength = setup.fixedLength;
         row.fixedInBars = setup.fixedInBars;
         row.cleanup     = setup.cleanup;
+        row.recordAtStart = setup.recordAtStart;
         model.loopers.push_back(std::move(row));
     }
     const auto& looperSwitch = session.rig().saved.looperSwitch;
@@ -586,6 +587,10 @@ void RackController::setLooperLength(const std::string& id, std::uint32_t count,
 
 void RackController::setLooperCleanup(const std::string& id, bool on) {
     editLooper(id, [on](LooperSetup& s) { s.cleanup = on; });
+}
+
+void RackController::setLooperRecordAtStart(const std::string& id, bool on) {
+    editLooper(id, [on](LooperSetup& s) { s.recordAtStart = on; });
 }
 
 void RackController::tapLooper(const std::string& id) {

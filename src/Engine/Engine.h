@@ -369,7 +369,9 @@ private:
     // A switch due in this block: true once its plan applies (graph and
     // sequences adopted with it); `holdSwitch` set while one waits for its bar.
     bool takeSwitch(const AudioCallbackContext& ctx) noexcept;
-    void applySwitch(const AudioCallbackContext& ctx) noexcept;   // after the sequences are adopted
+    // After the sequences are adopted: the beat the new song starts on, or < 0
+    // (the transport stopped, or stopped by the switch).
+    double applySwitch(const AudioCallbackContext& ctx) noexcept;
     void adoptSequences(const AudioCallbackContext& ctx, bool switching) noexcept;
     void takeMidi(const AudioCallbackContext& ctx) noexcept;
     void generateSequences(const AudioCallbackContext& ctx) noexcept;

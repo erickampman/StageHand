@@ -44,6 +44,14 @@ double unitOf(const CompiledLooper& l, const SequenceSet::Block& b) noexcept {
     return l.atBar && b.barBeats > 0.0 ? b.barBeats : b.beatBeats;
 }
 
+// What a recording ended by a tap (or Stop) is rounded up to: with Tap to end,
+// its own choice (fixedInBars, docs/looper.md, 9); a fixed length cut short,
+// the loop's grid.
+double endUnitOf(const CompiledLooper& l, const SequenceSet::Block& b) noexcept {
+    if (l.fixedLength > 0) return unitOf(l, b);
+    return l.fixedInBars && b.barBeats > 0.0 ? b.barBeats : b.beatBeats;
+}
+
 // A fixed length, in beats: its bars are the time signature's, whatever the grid.
 double fixedBeats(const CompiledLooper& l, const SequenceSet::Block& b) noexcept {
     return l.fixedLength * (l.fixedInBars && b.barBeats > 0.0 ? b.barBeats : b.beatBeats);
@@ -288,7 +296,7 @@ bool SequenceSet::looperCommand(MidiSourceHandle source, LooperCommand command, 
                         break;
                     case LooperState::Armed: stopNow(rt, b.beat); break;   // cancelled
                     case LooperState::Recording: {   // the end, rounded up to the grid
-                        const double unit   = unitOf(l, b);
+                        const double unit   = endUnitOf(l, b);
                         const double played = std::max(b.beat - rt.startBeat, 0.0);
                         const double end    = rt.startBeat + std::max(unit, std::ceil(played / unit - 1e-6) * unit);
                         rt.recordEnd        = std::min(rt.recordEnd, end);
@@ -329,7 +337,7 @@ bool SequenceSet::looperCommand(MidiSourceHandle source, LooperCommand command, 
                 if (rt.current == LooperState::Armed) {
                     stopNow(rt, b.beat);
                 } else if (rt.current == LooperState::Recording) {
-                    const double unit = unitOf(l, b);
+                    const double unit = endUnitOf(l, b);
                     rt.recordEnd = std::min(rt.recordEnd, rt.startBeat + std::max(unit, std::ceil(std::max(b.beat - rt.startBeat, 0.0) / unit - 1e-6) * unit));
                     rt.stopAfterRecording = true;
                 } else if (rt.current == LooperState::Playing || rt.current == LooperState::Overdubbing) {
@@ -617,6 +625,22 @@ void SequenceSet::loopersTransportStarted(const Block& b) noexcept {
         rt.startKnown = true;
         rt.startBeat  = b.beat;
         if (l.fixedLength > 0) rt.recordEnd = rt.startBeat + fixedBeats(l, b);
+    }
+}
+
+void SequenceSet::armLoopersAtStart(const Block& b, bool running, bool atBlockBeat) noexcept {
+    for (CompiledLooper& l : loopers) {
+        LooperRuntime& rt = *l.runtime;
+        if (!rt.armAtStart.exchange(false, std::memory_order_relaxed) || rt.current != LooperState::Empty) continue;
+        rt.notes.clear();
+        rt.passStarts.clear();
+        rt.droppedCount = 0;
+        rt.startKnown   = running;
+        rt.startBeat    = !running ? 0.0 : atBlockBeat ? b.beat : nextLine(l, b);
+        rt.recordEnd    = kInf;
+        if (running && l.fixedLength > 0) rt.recordEnd = rt.startBeat + fixedBeats(l, b);
+        rt.current = LooperState::Armed;
+        rt.state.store(rt.current, std::memory_order_relaxed);
     }
 }
 

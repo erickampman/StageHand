@@ -203,6 +203,11 @@ public:
     // the loopers taking that input. Before generate().
     void recordLoops(MidiSourceHandle source, const MidiMessage& message, const Block& at) noexcept;
     void stopLoopers(const Block& block) noexcept;   // the transport stopped: at once, back to the start
+    // ● at Start (docs/looper.md, 19): each empty looper whose runtime asks
+    // (LooperRuntime::armAtStart, taken once) arms. `running`: recording starts
+    // at `block.beat` with `atBlockBeat` (a switch's bar), else at the next bar
+    // or beat; stopped, when the transport starts. Never starts the transport.
+    void armLoopersAtStart(const Block& block, bool running, bool atBlockBeat) noexcept;
     // The looper switch: true if `message` is its (it goes nowhere else);
     // `pressed` / `released` as it went down or up (a note, or a controller
     // crossing 64).

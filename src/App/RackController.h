@@ -294,6 +294,8 @@ public:
     void        setLooperStart(const std::string& id, bool atBar);        // and its end and stop
     void        setLooperLength(const std::string& id, std::uint32_t count, bool inBars);   // 0 = ended by a press
     void        setLooperCleanup(const std::string& id, bool on);   // fat fingers' slips left out
+    // ● at Start: it arms itself the next time its song comes in (a switch, or opening it).
+    void        setLooperRecordAtStart(const std::string& id, bool on);
     // Its row's button: a tap of the looper switch (record, end and play, stop, play).
     void        tapLooper(const std::string& id);
     void        clearLooper(const std::string& id);

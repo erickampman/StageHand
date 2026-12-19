@@ -137,9 +137,12 @@ std::unique_ptr<PreparedRack> Session::prepare(const Rack& rack, double rate) {
         prepared->sequences.push_back(
             SequenceEntry{seq, nextSequenceSource++, std::make_shared<SequenceRuntime>(), {}});
     // Loopers come empty: what they record is never saved (docs/looper.md).
-    for (const LooperSetup& setup : rack.loopers)
-        prepared->loopers.push_back(
-            LooperEntry{setup, nextSequenceSource++, std::make_shared<LooperRuntime>(), kInvalidMidiSource, {}});
+    // One with ● at Start arms itself once the engine takes this rack up (19).
+    for (const LooperSetup& setup : rack.loopers) {
+        auto runtime = std::make_shared<LooperRuntime>();
+        runtime->armAtStart.store(setup.recordAtStart, std::memory_order_relaxed);
+        prepared->loopers.push_back(LooperEntry{setup, nextSequenceSource++, std::move(runtime), kInvalidMidiSource, {}});
+    }
     return prepared;
 }
 

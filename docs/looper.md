@@ -28,7 +28,7 @@ stage and isn't saved, and it's driven by a footswitch. Builds on:
    just behind the playhead (a grid step at most) plays at once.
 6. **It always stays in time.** Recording starts at the next beat or the next
    bar after the start press (a setting); a length ended by a press is rounded
-   up to the next beat or bar the same way.
+   up to the next bar or beat, its own choice since 2026-12-19 (9).
 7. **A note held across the loop's end is cut there.**
 7a. **Notes played just early count** (added 2026-10-02). Players hit the
     downbeat slightly ahead, so a note-on up to a sixteenth (a quarter of a
@@ -48,6 +48,14 @@ stage and isn't saved, and it's driven by a footswitch. Builds on:
    waits for that.
 9. **Length:** in beats or bars (the user's choice): fixed (N), or ended by a
    press.
+   (The menu offers bars only since 2026-12-19: 1 to 8, 12 and 16; a
+   length in beats, from an older rack or the file, still plays.) Ended by a
+   press, the length is rounded up to the bar or to the beat, a choice of its
+   own (2026-12-19, asked for: the bar is the one usually wanted): the menu's
+   "Tap to end, rounded up to the bar" and "... to the beat"; the dropdown
+   reads "Tap to end" or "Tap (beat)". Before, it followed the start's Bar or
+   Beat. Held in `fixedInBars` while the fixed length is 0; a fixed length cut
+   short by a press still rounds to the start's grid.
 10. **Overdub:** more passes layered on the loop, and undo of the last pass.
 11. **One footswitch** (below, "Controls"): tap to record, play, stop; hold
     to overdub.
@@ -74,6 +82,27 @@ stage and isn't saved, and it's driven by a footswitch. Builds on:
     "Loop N" used, so a deleted looper's number isn't used again). The name is saved with the rack, and Keep gives
     it to the sequence.
 18. **A size cap,** preallocated, and shown.
+19. **● at Start** (added 2026-12-19): a looper can arm itself when its song
+    comes in, so a loop can be recorded from a song's first bar without a tap.
+    Per looper, saved in the rack (`"recordAtStart"`), off unless chosen; a
+    button in its row, a red dot and "at Start", lit purple as a sequence's
+    At Start. When the engine takes the song's loopers up (a switch, or
+    opening the set or rack), each with it that's empty arms, once:
+    - the transport running on through a switch: recording starts on the
+      switch's bar, the new song's first, as At Start sequences do;
+    - running, but not a switch: at the next bar or beat, as a tap would;
+    - stopped, or stopped by the switch: it waits armed, and recording starts
+      when the transport does (after any count-in). Arming this way never
+      starts the transport, unlike a tap while stopped (8).
+    Then it's as if tapped: a tap or the fixed length ends the recording.
+    Turned on in a song that's already in, it takes effect the next time the
+    song comes in. Cleared, it stays empty until then. Stopping the transport
+    while it waits disarms it, as any armed looper. Asked for 2026-12-19, to
+    start a loop on a song switch hands-free. `LooperRuntime::armAtStart`, set
+    by `Session` as it prepares the rack, taken by
+    `SequenceSet::armLoopersAtStart()` from `Engine::adoptSequences()` after
+    the switch (`applySwitch()` gives the song's first beat). Tests:
+    `testRecordAtStart` (looper), the rack file's loopers.
 
 ## Controls (revised 2026-10-02)
 
@@ -149,9 +178,10 @@ An additive `"loopers"` list in rack.json (rack-format.md), its settings only:
 ```
 
 `"quantize"`: a number of beats (`"1/4"`, `"1/2"`, `"1"`, `"2"`...) or `"off"`.
-`"start"`: `"beat"` or `"bar"`, for starting, ending and stopping alike.
+`"start"`: `"beat"` or `"bar"`, for starting and stopping.
 `"length"`: `{ "bars": N }` or `{ "beats": N }` for a fixed length; absent:
-ended by a press (rounded up to the bar, or the beat, as `"start"`).
+ended by a press, rounded up to `"tapEnd"`: `"bar"` or `"beat"` (added
+2026-12-19; absent, as `"start"`, as before it).
 
 ## Milestones (proposed)
 

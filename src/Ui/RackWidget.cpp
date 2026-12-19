@@ -1800,11 +1800,13 @@ void RackWidget::drawLooperRow(const LooperRowModel& l, float y) {
     });
 
     // Name; its state, length and notes; where it records from and plays into.
-    const float nameX = kPad + 44.0f, textW = 230.0f;
+    const float nameX = kPad + 44.0f, textW = 224.0f;
     static const char* const kStates[] = {"empty", "armed", "recording", "playing", "overdubbing", "stopped"};
     std::string state = kStates[static_cast<int>(l.state)];
+    // Recording, waiting for its end: Tap to end's own rounding (docs/looper.md, 9).
+    const bool endsAtBar = l.state == LooperState::Recording && l.fixedLength == 0 ? l.fixedInBars : l.atBar;
     if (l.waiting) state += l.state == LooperState::Armed ? ": waiting for the " + std::string(l.atBar ? "bar" : "beat")
-                                                          : ": at the next " + std::string(l.atBar ? "bar" : "beat");
+                                                          : ": at the next " + std::string(endsAtBar ? "bar" : "beat");
     const std::string renameKey = "\x01loop:" + l.id;   // not to be taken for a sequence with the same id
     if (renamingId == renameKey) moveTextField(nameX - 6.0f, y + 3.0f, textW, 24.0f);   // it follows the row
     save();
@@ -1829,9 +1831,12 @@ void RackWidget::drawLooperRow(const LooperRowModel& l, float y) {
     region(nameX, y + 25.0f, textW, kSeqRowH - 29.0f,
            [this, id = l.id, nameX, y](const Press&) { openLooperTargetsMenu(id, nameX, y + kSeqRowH - 4.0f); });
 
-    // Where it is in the loop, and how full it is (shown once past 75%).
-    const float mapX = nameX + textW + 10.0f, mapW = 130.0f;
-    box(mapX, y + 10.0f, mapW, 24.0f, kRowA, 3.0f);
+    // Where it is in the loop, and how full it is (shown once past 75%). A
+    // stopped loop that holds notes is filled dimly, with its note count, so
+    // it doesn't look empty.
+    const float mapX = nameX + textW + 10.0f, mapW = 120.0f;
+    const bool  held = l.lengthBeats > 0.0 && l.state == LooperState::Stopped;
+    box(mapX, y + 10.0f, mapW, 24.0f, held ? mix(kRowA, kGreen, 0.3f) : kRowA, 3.0f);
     if (l.lengthBeats > 0.0 && (playing || l.state == LooperState::Overdubbing))
         box(mapX, y + 10.0f, mapW * static_cast<float>(l.position / l.lengthBeats), 24.0f, recording ? kRed : kGreen, 3.0f);
     else if (recording)
@@ -1842,9 +1847,24 @@ void RackWidget::drawLooperRow(const LooperRowModel& l, float y) {
               l.dropped != 0 ? "full: " + std::to_string(l.dropped) + " dropped"
                              : std::to_string(l.notes) + "/" + std::to_string(l.capacity) + " notes",
               11.0f, l.dropped != 0 ? kRed : kAmber, ALIGN_CENTER | ALIGN_MIDDLE);
+    else if (held)
+        label(mapX + mapW / 2, y + 22.0f, std::to_string(l.notes) + (l.notes == 1 ? " note" : " notes"), 11.0f, kText,
+              ALIGN_CENTER | ALIGN_MIDDLE);
+
+    // ● at Start (docs/looper.md, 19): as a sequence's At Start, it arms
+    // itself when its song comes in. A red dot, as on the record button.
+    float x = mapX + mapW + 8.0f;
+    button(x, y + 10.0f, 66.0f, 24.0f, "", l.recordAtStart, true, kPurple);
+    beginPath();
+    circle(x + 12.0f, y + 22.0f, 4.5f);
+    fill(kRed);
+    NanoVG::fill();
+    label(x + 21.0f, y + 22.0f, "at Start", 13.0f, l.recordAtStart ? kBarBg : kText, ALIGN_LEFT | ALIGN_MIDDLE);
+    region(x, y + 10.0f, 66.0f, 24.0f,
+           [this, id = l.id, on = l.recordAtStart](const Press&) { controller.setLooperRecordAtStart(id, !on); });
+    x += 72.0f;
 
     // Undo, Clear; then its settings: input, quantize, start, length.
-    float x = mapX + mapW + 8.0f;
     const bool undo = l.passes > 1 || l.state == LooperState::Overdubbing;
     button(x, y + 10.0f, 50.0f, 24.0f, "Undo", false, undo, kPurple);
     if (undo) region(x, y + 10.0f, 50.0f, 24.0f, [this, id = l.id](const Press&) { controller.undoLooper(id); });
@@ -1892,13 +1912,13 @@ void RackWidget::drawLooperRow(const LooperRowModel& l, float y) {
         m.x     = x;
         m.y     = y + 36.0f;
         m.w     = 260.0f;
-        m.title = "Starts, ends and stops at";
+        m.title = "Starts and stops at";
         m.items.push_back(MenuItem{"The next bar", [this, id] { controller.setLooperStart(id, true); }, atBar});
         m.items.push_back(MenuItem{"The next beat", [this, id] { controller.setLooperStart(id, false); }, !atBar});
         openMenu(std::move(m));
     });
     x += 64.0f;
-    const std::string length = l.fixedLength == 0 ? "Tap to end"
+    const std::string length = l.fixedLength == 0 ? (l.fixedInBars ? "Tap to end" : "Tap (beat)")
                                : std::to_string(l.fixedLength) + (l.fixedInBars ? (l.fixedLength == 1 ? " bar" : " bars")
                                                                                 : (l.fixedLength == 1 ? " beat" : " beats"));
     dropdown(x, y + 10.0f, 76.0f, 24.0f, length, kText);
@@ -1908,16 +1928,23 @@ void RackWidget::drawLooperRow(const LooperRowModel& l, float y) {
         m.y     = y + 36.0f;
         m.w     = 300.0f;
         m.title = "Loop length";
-        m.items.push_back(MenuItem{"Tap to end (rounded up to the bar or beat)",
-                                   [this, id] { controller.setLooperLength(id, 0, true); }, l.fixedLength == 0});
-        for (const std::uint32_t n : {1u, 2u, 4u, 8u})
+        // Tap to end, rounded up to the bar or (rarely wanted) the beat: its own
+        // choice, apart from where the loop starts (docs/looper.md, 9).
+        m.items.push_back(MenuItem{"Tap to end, rounded up to the bar",
+                                   [this, id] { controller.setLooperLength(id, 0, true); },
+                                   l.fixedLength == 0 && l.fixedInBars});
+        m.items.push_back(MenuItem{"Tap to end, rounded up to the beat",
+                                   [this, id] { controller.setLooperLength(id, 0, false); },
+                                   l.fixedLength == 0 && !l.fixedInBars});
+        // Bars only (2026-12-19): 1 to 8, 12, 16. A length in beats, from an
+        // older rack, still plays and is shown, ticked, until another is chosen.
+        for (const std::uint32_t n : {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 12u, 16u})
             m.items.push_back(MenuItem{std::to_string(n) + (n == 1 ? " bar" : " bars"),
                                        [this, id, n] { controller.setLooperLength(id, n, true); },
                                        l.fixedInBars && l.fixedLength == n});
-        for (const std::uint32_t n : {1u, 2u, 4u})
-            m.items.push_back(MenuItem{std::to_string(n) + (n == 1 ? " beat" : " beats"),
-                                       [this, id, n] { controller.setLooperLength(id, n, false); },
-                                       !l.fixedInBars && l.fixedLength == n});
+        if (!l.fixedInBars && l.fixedLength > 0)
+            m.items.push_back(MenuItem{std::to_string(l.fixedLength) + (l.fixedLength == 1 ? " beat" : " beats"),
+                                       [this, id, n = l.fixedLength] { controller.setLooperLength(id, n, false); }, true});
         openMenu(std::move(m));
     });
     x += 82.0f;

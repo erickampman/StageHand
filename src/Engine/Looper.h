@@ -58,6 +58,8 @@ struct LooperRuntime {
     std::atomic<std::uint32_t> dropped{0};      // notes past the cap, since it was last cleared
     std::atomic<std::uint32_t> passes{0};       // the recording, then each overdub kept
     std::atomic<bool>          waiting{false};  // a start, play or stop waits for its beat or bar
+    // --- main thread sets it before the engine sees this runtime; the audio thread takes it once
+    std::atomic<bool>          armAtStart{false};   // ● at Start: arm when the song comes in (docs/looper.md, 19)
 
     // --- audio thread only
     struct Note {
@@ -136,7 +138,7 @@ struct CompiledLooper {
     double                         quantize    = 0.25;    // in beats; 0: off (the played timing)
     bool                           atBar       = true;    // start, end and stop at a bar (else a beat)
     std::uint32_t                  fixedLength = 0;       // 0: ended by a press
-    bool                           fixedInBars = true;
+    bool                           fixedInBars = true;    // with 0: a press rounds up to the bar, else the beat
     bool                           cleanup     = true;    // fat fingers' slips not played (nor kept)
 };
 

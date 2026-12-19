@@ -149,10 +149,20 @@ LooperSetup parseLooper(const Json& j) {
             fail("length is {\"bars\": N} or {\"beats\": N}");
         l.fixedInBars = length.contains("bars");
         l.fixedLength = static_cast<std::uint32_t>(intIn(length, l.fixedInBars ? "bars" : "beats", 1, 1, 1024));
+    } else {
+        // Tap to end: rounded up to "tapEnd" (added 2026-12-19); absent, as
+        // "start", as it was before.
+        const std::string tapEnd = j.value("tapEnd", std::string(l.atBar ? "bar" : "beat"));
+        if (tapEnd != "bar" && tapEnd != "beat") fail("tapEnd must be \"bar\" or \"beat\"");
+        l.fixedInBars = tapEnd == "bar";
     }
     if (j.contains("cleanup")) {
         if (!j.at("cleanup").is_boolean()) fail("cleanup is true or false");
         l.cleanup = j.at("cleanup").get<bool>();
+    }
+    if (j.contains("recordAtStart")) {
+        if (!j.at("recordAtStart").is_boolean()) fail("recordAtStart is true or false");
+        l.recordAtStart = j.at("recordAtStart").get<bool>();
     }
     return l;
 }
@@ -172,7 +182,9 @@ Json looperJson(const LooperSetup& l) {
     j["quantize"] = quantizeText(l.quantize);
     j["start"]    = l.atBar ? "bar" : "beat";
     if (l.fixedLength > 0) j["length"] = Json{{l.fixedInBars ? "bars" : "beats", l.fixedLength}};
+    else if (l.fixedInBars != l.atBar) j["tapEnd"] = l.fixedInBars ? "bar" : "beat";   // absent: as "start"
     if (!l.cleanup) j["cleanup"] = false;
+    if (l.recordAtStart) j["recordAtStart"] = true;
     return j;
 }
 

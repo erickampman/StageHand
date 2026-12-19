@@ -7,6 +7,11 @@ All notable changes to StageHand. Versions follow the git tags; the format is
 
 ### Added
 
+- **● at Start** on each looper's row: the looper arms itself when its song comes in, so a loop
+  records from the song's first bar with no tap. With the transport running on through the
+  switch, it records from the switch's bar; stopped, it waits and records from the next Start
+  (after any count-in), without starting the transport itself. Saved in the rack
+  (`"recordAtStart"`).
 - MIDI clock out: the beat lights' **⋮** menu sends MIDI clock to a MIDI device or port, and/or
   publishes a "StageHand Clock" source for other apps. 24 clocks a quarter note at the tempo
   while the transport runs, none while it's stopped; Start lands on bar 1 as heard (after any
@@ -26,10 +31,19 @@ All notable changes to StageHand. Versions follow the git tags; the format is
 
 ### Changed
 
+- A looper's length menu offers bars only: Tap to end, 1 to 8, 12 and 16 bars (was 1, 2, 4 and
+  8 bars and 1, 2 and 4 beats). A length in beats saved before still plays, and shows in the
+  menu until another is chosen.
+- Tap to end has its own rounding: **Tap to end, rounded up to the bar** (the default) or **to the
+  beat** (shown as "Tap (beat)"), where it followed the Bar or Beat the loop starts at. Saved in
+  the rack (`"tapEnd"`, only when it differs from the start); racks saved before keep rounding as
+  they did.
 - The beat lights' **⋮** menu is shorter, so it fits a short window: the count-in, the click
   and MIDI clock each open a menu of their own (**Count-in ▸**, **Click ▸**, **MIDI clock ▸**),
   which shows what's chosen; **◂ Back** returns. A menu cut off by the window says so with
   "▲ more" or "▼ more" at the cut edge; a click there scrolls a page.
+- A stopped looper that holds a loop shows it: its bar is filled dimly with the loop's note count,
+  where before it looked the same as an empty one.
 - The looper's wording: its length reads **Tap to end** (was "By press"); the footswitch menu
   says the switch is optional, that the row's record button does the same, which looper it
   works, and what a tap and a hold do, as greyed notes under its choices. The current looper is
