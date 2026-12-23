@@ -5,6 +5,11 @@ All notable changes to StageHand. Versions follow the git tags; the format is
 
 ## [Unreleased]
 
+### Added
+
+- **About StageHand** in the File menu: the version, with links to the source, the downloads and
+  Ko-fi. `stagehand --version` prints it. A build off a release's tag adds its commit.
+
 ## [0.9.3] - 2026-12-19
 
 ### Added

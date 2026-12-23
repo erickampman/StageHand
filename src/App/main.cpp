@@ -107,6 +107,7 @@ void printUsage() {
         "  --tone [HZ]          play a test sine (default 440 Hz) to check the audio path\n"
         "  --list-audio         list output devices (macOS; on Linux PipeWire routes)\n"
         "  -h, --help           show this help\n"
+        "  -V, --version        print StageHand's version and exit\n"
         "\n"
         "What to play:\n"
         "  --set PATH           a set: a .setlist package, from its first song (see\n"
@@ -201,6 +202,9 @@ int parseArguments(int argc, char** argv, Options& options) {
         const std::string_view arg = argv[i];
         if (arg == "--help" || arg == "-h") {
             printUsage();
+            return -1;
+        } else if (arg == "--version" || arg == "-V") {
+            std::printf("StageHand %s\n", STAGEHAND_VERSION_DISPLAY);
             return -1;
         } else if (arg == "--play") {
             options.mode = Mode::Play;

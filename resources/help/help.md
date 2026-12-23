@@ -66,7 +66,7 @@ Started with no arguments, StageHand reopens the last set at the song it was on,
 - **Time signature**: 2/4 to 12/8.
 - **Beat lights**: one per pulse of the bar; the downbeat in amber.
 - **⋮**: what the lights count, the click, the count-in and the edge flash ([Transport and Click](#transport)).
-- **Perform**, **+ Add plugin** and **File** (which also has **Help**, this page).
+- **Perform**, **+ Add plugin** and **File** (which also has **Help**, this page, and **About StageHand**: its version and links).
 
 **Below the toolbar:** the rack's rows, then the rig's two buses, then the **Sources** dock (inputs, sequences and loopers), and the status bar at the bottom.
 
@@ -79,7 +79,7 @@ Menus and panels open inside the window. A click outside one, or Escape, closes 
 ## Files and Saving {#files}
 **The set is the only document.** It holds its songs' racks and its rig inside it, so it never depends on files elsewhere. One set is open at a time.
 
-The **File** menu, titled with the set's path ("Untitled set" until it's saved), has **New set** (Cmd-N), **Open...** (Cmd-O), **Save** (Cmd-S), **Save As...**, then **New song (a copy of this one)**, **Import a rack...**, **Check set**, **Set settings...**, **Control Links...** (Cmd-L) and **Help** ([The Set and Its Songs](#setlists)).
+The **File** menu, titled with the set's path ("Untitled set" until it's saved), has **New set** (Cmd-N), **Open...** (Cmd-O), **Save** (Cmd-S), **Save As...**, then **New song (a copy of this one)**, **Import a rack...**, **Check set**, **Set settings...**, **Control Links...** (Cmd-L), **Help** and **About StageHand**, which shows the version (a build off a release's tag adds its commit, as in 0.9.3+4-gabc1234) with links to the source, the downloads and Ko-fi; `stagehand --version` prints it ([The Set and Its Songs](#setlists)).
 - **Cmd-S saves the whole set**: the song list, the rig, and every song's rack with changes, the current one's and those you switched away from. An untitled set asks for a name (Save As) instead. Shift-Cmd-S saves too.
 - **Switching songs never saves.** A song you leave keeps its changes in memory until the set is saved; the toolbar counts the songs unsaved.
 - **Save As** adds `.setlist` if you leave it out, and asks before replacing an existing set. The new package becomes the set's file.

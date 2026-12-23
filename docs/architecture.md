@@ -121,7 +121,8 @@ handled: a device plugged in after startup (needs ALSA's announce port).
 All MIDI I/O sits behind the `MidiInput` seam, so libremidi/CoreMIDI can slot in
 for Mac without touching routing or translation (both live in the engine).
 
-**MPE: pass-through only (decided 2026-10-11).** StageHand neither generates nor
+**MPE: pass-through only (decided 2026-10-11; since 2026-12-22 KeyboardEDO can
+send it, as an option, for MIDI 1.0 synths).** StageHand neither generates nor
 translates MPE. The policy across these projects is to support no MPE feature
 that MIDI 2.0 duplicates: synths accept MPE as a compatibility input, but the
 host (StageHand), the DAW (Umpire) and the controller (KeyboardEDO) don't

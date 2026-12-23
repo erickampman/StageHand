@@ -115,6 +115,16 @@ target_include_directories(stagehand-core INTERFACE src)
 target_link_libraries(stagehand-core INTERFACE uw::base uw::plugin)
 target_compile_definitions(stagehand-core INTERFACE STAGEHAND_VERSION="${PROJECT_VERSION}")
 
+# The version StageHand shows (About StageHand, --version): project(VERSION) with `git describe`
+# added (uw-core's cmake/UwVersion.cmake), so a dev build differs from a release built on its
+# tag. STAGEHAND_VERSION stays the plain number, the one StageHand gives plugins as their host's.
+# Only the two files that show it get the define: a commit rebuilds them, not the app.
+include("${STAGEHAND_UW_CORE_DIR}/cmake/UwVersion.cmake")
+uw_version_string(STAGEHAND_VERSION_DISPLAY "${PROJECT_VERSION}")
+message(STATUS "StageHand version (shown): ${STAGEHAND_VERSION_DISPLAY}")
+set_property(SOURCE src/App/main.cpp src/Ui/RackWidget.cpp APPEND PROPERTY
+    COMPILE_DEFINITIONS STAGEHAND_VERSION_DISPLAY="${STAGEHAND_VERSION_DISPLAY}")
+
 # --- stagehand-engine: the graph runner (no platform or format dependencies) ---
 add_library(stagehand-engine STATIC
     src/Engine/Engine.cpp

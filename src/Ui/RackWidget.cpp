@@ -12,6 +12,7 @@
 #include <mach-o/dyld.h>
 #endif
 
+#include "uw/help/AboutPage.h"
 #include "uw/base/Clock.h"
 #include "uw/ump/Ump.h"
 #include "Core/Meter.h"
@@ -19,6 +20,9 @@
 #include "Session/RackFile.h"
 #include "Session/SetFile.h"
 #include "Session/SetlistFile.h"
+
+extern const unsigned char kBrandLogo[];   // the Unlikelyware logo (PNG), in BrandLogo.cpp
+extern const unsigned int  kBrandLogoSize;
 
 namespace stagehand {
 
@@ -2155,7 +2159,22 @@ void RackWidget::openFileMenu(float x, float y) {
     m.items.push_back(MenuItem{"Set settings...", [this, x, y] { openSwitchMenu(x, y); }});
     m.items.push_back(MenuItem{"Control Links...  " + cmd + "L", [this] { openLinksList(); }});
     m.items.push_back(MenuItem{"Help", [this] { openHelp(); }});
+    m.items.push_back(MenuItem{"About StageHand", [this] { openAbout(); }});
     openMenu(std::move(m));
+}
+
+// About StageHand: the name, the version (STAGEHAND_VERSION_DISPLAY, from
+// CMakeLists.txt: a dev build shows its commit) and the links, as a page in a
+// help window (uw-core's AboutPage). The logo is the toolbar's, built in, so
+// it shows even where help/ isn't installed.
+void RackWidget::openAbout() {
+    const std::string page = uw::help::aboutPage(
+        {"StageHand", STAGEHAND_VERSION_DISPLAY,
+         "Live-performance host for CLAP plugins, with MIDI 1.0 and MIDI 2.0 both first-class.",
+         "https://github.com/erickampman/StageHand"});
+    aboutWindow.setInitialSize(460, 340);
+    aboutWindow.open(*this, "About StageHand", reinterpret_cast<const uchar*>(page.data()),
+                     static_cast<uint>(page.size()), {{"Unlikelyware.png", kBrandLogo, kBrandLogoSize}});
 }
 
 // The help page: help/help.md, which the build puts beside the executable on

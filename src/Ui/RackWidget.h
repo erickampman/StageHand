@@ -245,6 +245,8 @@ private:
     void openHelp();   // help/help.md beside the app, in a window of its own
     std::string helpPage, helpLogo;   // openHelp()'s files, read on its first call
     DGL_NAMESPACE::uwhelp::HelpOpener helpWindow;   // for as long as the rack window is open
+    void openAbout();   // the name, version and links, in the help window's kind
+    DGL_NAMESPACE::uwhelp::HelpOpener aboutWindow;
     void openSwitchMenu(float x, float y);   // File > Setlist settings...
     void openTransportMenu(float x, float y);
     void openMetronomeMenu(float x, float y);
