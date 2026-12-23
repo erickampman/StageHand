@@ -125,13 +125,15 @@ for Mac without touching routing or translation (both live in the engine).
 send it, as an option, for MIDI 1.0 synths).** StageHand neither generates nor
 translates MPE. The policy across these projects is to support no MPE feature
 that MIDI 2.0 duplicates: synths accept MPE as a compatibility input, but the
-host (StageHand), the DAW (Umpire) and the controller (KeyboardEDO) don't
-originate it. A host needs no MPE code for MPE to work: MPE is ordinary MIDI 1.0
+host (StageHand) and the DAW (Umpire) don't originate it, and the controller
+(KeyboardEDO) does only when asked to. A host needs no MPE code for MPE to work: MPE is ordinary MIDI 1.0
 spread over several channels, and the delivery policy (domain-model.md) already
 hands MIDI 1.0 to a plugin byte-for-byte, so an MPE controller reaches an
 MPE-capable plugin intact. Two things keep it intact: a slot's channel filter
 must include every channel the controller's zone uses (normally `"all"`), and
-nothing may move a note to another channel. MIDI 2.0 per-note data sent to a
+nothing may move a note to another channel. KeyboardEDO's MPE arrives as MIDI 2.0
+channel messages (CoreMIDI converts it for a MIDI 2.0 input), a channel per note
+still, and plays in tune (by hand on the Mac, 2026-12-23). MIDI 2.0 per-note data sent to a
 MIDI-1.0-only plugin is downconverted to channel messages, never rotated across
 channels.
 
