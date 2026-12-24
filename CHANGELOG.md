@@ -5,6 +5,8 @@ All notable changes to StageHand. Versions follow the git tags; the format is
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-24
+
 ### Added
 
 - **About StageHand** in the File menu: the version, with links to the source, the downloads and
